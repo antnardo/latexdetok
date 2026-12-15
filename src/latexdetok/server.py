@@ -35,7 +35,9 @@ library, and whoever does not want a server does not carry it.
 
 import asyncio
 import sys
+import time
 import traceback
+from dataclasses import dataclass
 from pathlib import Path
 
 try:
@@ -94,6 +96,30 @@ class _Settings:
 settings = _Settings()
 server = LanguageServer(SOURCE, __version__, text_document_sync_kind=types.TextDocumentSyncKind.Incremental)
 _pending: dict[str, asyncio.Task[None]] = {}
+
+
+@dataclass(frozen=True, slots=True)
+class _Reading:
+    """The last analysis of a buffer: the text read, its lines, what was found."""
+
+    text: str
+    lines: list[str]
+    found: list[TexDiagnostic]
+
+
+# What the quick fixes are drawn from. The editor asks for them at every move of
+# the cursor and after every publication: reading the buffer again each time cost
+# a full analysis (0.7 s on a 90 kB chapter) on the thread that reads the
+# protocol, so the requests piled up and the editor cancelled them by the hundred.
+_readings: dict[str, _Reading] = {}
+# The analysis under way, whichever document it is for. A keystroke cancels the
+# task that waits for it, not the thread that computes it: without this, every
+# pause of the typist started one more, and they ran side by side.
+_running: asyncio.Future[tuple[list[str], list[TexDiagnostic]]] | None = None
+# How long the last analysis of each document took. After a keystroke the server
+# waits at least that long: on a chapter whose analysis outlasts the gap between
+# two keys, a fixed delay ran analyses back to back, a core at 100 % while typing.
+_costs: dict[str, float] = {}
 
 
 def _range(
@@ -169,10 +195,16 @@ def code_actions(
 
     `span` and the edits are counted in `encoding`, like the diagnostics: an edit
     counted in another unit than the client's lands in the wrong place.
-    The buffer is read again rather than remembered: it costs the same as a
-    keystroke, and what is edited is then certainly what is on screen.
+    The buffer is read again; the server itself answers from its last analysis
+    (see `_readings`).
     """
     lines, found = _read(text, uri)
+    return _actions(lines, found, uri, span, encoding)
+
+
+def _actions(
+    lines: list[str], found: list[TexDiagnostic], uri: str, span: types.Range, encoding: str
+) -> list[types.CodeAction]:
     codec = PositionCodec(encoding)
     actions = []
     for diagnostic in found:
@@ -203,13 +235,45 @@ def _publish(uri: str, diagnostics: list[types.Diagnostic]) -> None:
     server.text_document_publish_diagnostics(types.PublishDiagnosticsParams(uri=uri, diagnostics=diagnostics))
 
 
+def _start(uri: str, text: str) -> asyncio.Future[tuple[list[str], list[TexDiagnostic]]]:
+    """Analyse `text` in a thread; what it finds and what it costs are kept once it ends.
+
+    Kept even if the task that waited for it was cancelled meanwhile: the work was
+    done, and its cost is what sets the delay of the next keystroke. The first
+    analysis of a document, cancelled by the first key, otherwise left it unknown.
+    """
+    start = time.perf_counter()
+    future = asyncio.ensure_future(asyncio.to_thread(_read, text, uri))
+
+    def keep(done: asyncio.Future[tuple[list[str], list[TexDiagnostic]]]) -> None:
+        if done.cancelled() or done.exception() is not None:
+            return
+        _costs[uri] = time.perf_counter() - start
+        lines, found = done.result()
+        _readings[uri] = _Reading(text, lines, found)
+
+    future.add_done_callback(keep)
+    return future
+
+
 async def _analyse(uri: str, delay: float) -> None:
-    """Analyse after `delay`, unless another keystroke replaces this task first."""
+    """Analyse after `delay`, unless another keystroke replaces this task first.
+
+    One analysis at a time: this one waits for the one under way, and reads the
+    buffer only then, as it stands after every keystroke made meanwhile.
+    """
+    global _running
     try:
         if delay:
             await asyncio.sleep(delay)
-        document = server.workspace.get_text_document(uri)
-        _publish(uri, await asyncio.to_thread(diagnose, document.source, uri, _encoding()))
+        while _running is not None and not _running.done():
+            await asyncio.wait({_running})
+        text = server.workspace.get_text_document(uri).source
+        _running = _start(uri, text)
+        # Shielded: cancelled, this task stops waiting, the analysis runs to its end.
+        lines, found = await asyncio.shield(_running)
+        codec = PositionCodec(_encoding())
+        _publish(uri, [_diagnostic(diagnostic, uri, lines, codec) for diagnostic in found])
     except asyncio.CancelledError:
         raise
     except Exception:  # a server that dies stops underlining anything at all
@@ -221,7 +285,11 @@ async def _analyse(uri: str, delay: float) -> None:
             )
         )
     finally:
-        _pending.pop(uri, None)
+        # Only if it is still this task: a cancelled one ends after its successor was
+        # scheduled, and removing that one let the next keystroke find nothing to
+        # cancel — every other keystroke ran a full analysis, a core at 100 %.
+        if _pending.get(uri) is asyncio.current_task():
+            del _pending[uri]
 
 
 def _schedule(uri: str, delay: float = DEBOUNCE) -> None:
@@ -236,8 +304,15 @@ def _schedule(uri: str, delay: float = DEBOUNCE) -> None:
     types.CodeActionOptions(code_action_kinds=[types.CodeActionKind.QuickFix]),
 )
 def _code_action(params: types.CodeActionParams) -> list[types.CodeAction]:
-    document = server.workspace.get_text_document(params.text_document.uri)
-    return code_actions(document.source, params.text_document.uri, params.range, _encoding())
+    """The fixes of the last analysis, if it read the buffer as it is; none while it is behind.
+
+    Nothing is lost: the editor asks again once the new diagnostics are published.
+    """
+    uri = params.text_document.uri
+    reading = _readings.get(uri)
+    if reading is None or reading.text != server.workspace.get_text_document(uri).source:
+        return []
+    return _actions(reading.lines, reading.found, uri, params.range, _encoding())
 
 
 @server.feature(types.INITIALIZE)
@@ -252,7 +327,8 @@ def _opened(params: types.DidOpenTextDocumentParams) -> None:
 
 @server.feature(types.TEXT_DOCUMENT_DID_CHANGE)
 def _changed(params: types.DidChangeTextDocumentParams) -> None:
-    _schedule(params.text_document.uri)
+    uri = params.text_document.uri
+    _schedule(uri, max(DEBOUNCE, _costs.get(uri, 0.0)))
 
 
 @server.feature(types.TEXT_DOCUMENT_DID_SAVE)
@@ -266,6 +342,8 @@ def _closed(params: types.DidCloseTextDocumentParams) -> None:
     waiting = _pending.pop(params.text_document.uri, None)
     if waiting is not None:
         waiting.cancel()
+    _readings.pop(params.text_document.uri, None)
+    _costs.pop(params.text_document.uri, None)
     _publish(params.text_document.uri, [])
 
 

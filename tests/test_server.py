@@ -1,13 +1,18 @@
 """The language server: a buffer in, diagnostics the protocol understands out."""
 
+import asyncio
 import json
 import os
 import subprocess
 import sys
+import threading
+import time
+from types import SimpleNamespace
 
 import pytest
 from lsprotocol import types
 
+from latexdetok import server as lsp
 from latexdetok.diagnostics import Severity
 from latexdetok.server import SEVERITIES, code_actions, diagnose, server, settings
 
@@ -219,6 +224,116 @@ class TestSettings:
         settings.read({"language": "fr"})
         (found,) = diagnose(FAUTIF, uri_of(tmp_path / "cours.tex"))
         assert found.message.splitlines()[0] == "« $ » jamais fermé"
+
+
+class TestScheduling:
+    """What the server does between keystrokes: as little as the typist allows."""
+
+    URI = "file:///cours.tex"
+
+    @pytest.fixture
+    def editor(self, monkeypatch):
+        """A buffer, a counted and slowed-down analysis, and what gets published."""
+        state = SimpleNamespace(text=FAUTIF, reads=[], running=0, most=0, published=[])
+        lock = threading.Lock()
+        original = lsp._read
+
+        def read(text, uri):
+            with lock:
+                state.running += 1
+                state.most = max(state.most, state.running)
+            time.sleep(0.05)
+            try:
+                return original(text, uri)
+            finally:
+                with lock:
+                    state.running -= 1
+                    state.reads.append(text)
+
+        document = SimpleNamespace(get_text_document=lambda uri: SimpleNamespace(source=state.text))
+        document.position_encoding = None
+        monkeypatch.setattr(lsp, "server", SimpleNamespace(workspace=document, window_log_message=print))
+        monkeypatch.setattr(lsp, "_read", read)
+        monkeypatch.setattr(lsp, "_publish", lambda uri, found: state.published.append(found))
+        for name in ("_pending", "_readings", "_costs"):
+            monkeypatch.setattr(lsp, name, {})
+        monkeypatch.setattr(lsp, "_running", None)
+        return state
+
+    @staticmethod
+    def settle():
+        async def wait():
+            while lsp._pending or (lsp._running is not None and not lsp._running.done()):
+                await asyncio.sleep(0.01)
+
+        return wait()
+
+    def test_a_burst_of_keystrokes_is_one_analysis(self, editor):
+        async def typing():
+            for _ in range(6):
+                lsp._schedule(self.URI, 0.05)
+                await asyncio.sleep(0.01)
+            await self.settle()
+
+        asyncio.run(typing())
+        assert len(editor.reads) == 1
+
+    def test_two_analyses_never_run_side_by_side(self, editor):
+        async def typing():
+            for _ in range(4):
+                lsp._schedule(self.URI, 0)
+                await asyncio.sleep(0.03)
+            await self.settle()
+
+        asyncio.run(typing())
+        assert (editor.most, editor.reads[-1]) == (1, FAUTIF)
+
+    def test_an_analysis_cancelled_while_running_still_sets_the_delay(self, editor):
+        async def typing():
+            lsp._schedule(self.URI, 0)
+            await asyncio.sleep(0.02)
+            lsp._schedule(self.URI, 10)  # the first key, long before the end of the opening analysis
+            await asyncio.sleep(0.2)
+            lsp._pending[self.URI].cancel()
+            await self.settle()
+
+        asyncio.run(typing())
+        assert self.URI in lsp._costs and lsp._readings[self.URI].text == FAUTIF
+
+    def test_a_keystroke_waits_as_long_as_the_last_analysis_took(self, editor, monkeypatch):
+        delays = []
+        monkeypatch.setattr(lsp, "_schedule", lambda uri, delay=lsp.DEBOUNCE: delays.append(delay))
+        lsp._costs[self.URI] = 2.0
+        params = types.DidChangeTextDocumentParams(
+            text_document=types.VersionedTextDocumentIdentifier(uri=self.URI, version=2), content_changes=[]
+        )
+        lsp._changed(params)
+        assert delays == [2.0]
+
+    def test_the_quick_fixes_come_from_the_last_analysis(self, editor):
+        asyncio.run(self._open())
+        editor.reads.clear()
+        params = types.CodeActionParams(
+            text_document=types.TextDocumentIdentifier(uri=self.URI),
+            range=TestQuickFixes.span(2, 5),
+            context=types.CodeActionContext(diagnostics=[]),
+        )
+        (action,) = lsp._code_action(params)
+        assert (action.kind, editor.reads) == (types.CodeActionKind.QuickFix, [])
+
+    def test_no_quick_fix_while_the_analysis_is_behind(self, editor):
+        asyncio.run(self._open())
+        editor.text = FAUTIF + "\\relax\n"
+        params = types.CodeActionParams(
+            text_document=types.TextDocumentIdentifier(uri=self.URI),
+            range=TestQuickFixes.span(2, 5),
+            context=types.CodeActionContext(diagnostics=[]),
+        )
+        assert lsp._code_action(params) == []
+
+    async def _open(self):
+        lsp._schedule(self.URI, 0)
+        await self.settle()
 
 
 class TestOverTheProtocol:

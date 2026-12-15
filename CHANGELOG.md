@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+### Fixed
+
+- The language server could hold a core at 100 % for as long as one typed in a
+  long document, and fall minutes behind the editor. Three causes, each fixed:
+  a keystroke that cancelled the pending analysis also, a moment later, removed
+  its successor from the queue, so every other keystroke ran a full analysis;
+  a cancelled analysis kept running in its thread while the next one started,
+  side by side; and every request for quick fixes — the editor sends one at
+  each move of the cursor — analysed the whole buffer again, on the thread that
+  reads the protocol. The server now runs one analysis at a time, waits after
+  a keystroke at least as long as the last analysis of the document took, and
+  draws the quick fixes from that analysis. Typing for 15 s in a 90 kB
+  chapter cost 18 s of processor, with 20 requests out of 30 left unanswered;
+  it now costs 4 s, every request answered within 0.2 s.
+
 ## [0.7.3] — 2026-11-19
 
 ### Fixed

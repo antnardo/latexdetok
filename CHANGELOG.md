@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+## [0.7.4] — 2026-12-15
+
 ### Fixed
 
 - The language server could hold a core at 100 % for as long as one typed in a

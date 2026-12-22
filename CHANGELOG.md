@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-22
+
 ### Added
 
 - A project declares its own signatures, in a `latexdetok.txt` beside the

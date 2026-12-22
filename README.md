@@ -90,7 +90,7 @@ intro.tex:8:1: error [crossed-environment] “\begin{itemize}” closed by “\e
   (amsmath, graphicx, siunitx, gensymb, beamer, booktabs, enumitem…); the definitions of
   the file (`\newcommand`, `\def`, `\NewDocumentCommand`, `\newenvironment`…)
   are learned while reading, and end with their group, as in TeX. What neither
-  knows, a project declares in a [`latexdetok.txt`](#declaring-your-own-commands).
+  knows, a project declares in a [`latexdetok.txt`](https://github.com/antnardo/latexdetok#declaring-your-own-commands).
 - **Catcodes**: `\makeatletter`, `\catcode`, `\ExplSyntaxOn` and the
   `\ProvidesExplPackage` that implies it, group by group.
 - **Inclusions**: `\input`, `\usepackage`, `\documentclass` looked for the way
@@ -243,7 +243,7 @@ magnitude mean something.
 - **ChkTeX and lacheck** have decades of use behind them. lacheck runs an order
   of magnitude faster (57 MB/s), ChkTeX about as fast (6 MB/s), against some
   3.5 million characters per second here, 7 compiled — for less work, but a
-  quick check needs no more. ChkTeX has 49 warnings; latexdetok has 27
+  quick check needs no more. ChkTeX has 49 warnings; latexdetok has 56
   diagnostic codes, and TeXiFy-IDEA 75 inspections.
 - **texlab and TeXiFy-IDEA** live in the editor, with a language server or
   IntelliJ's incremental analysis. latexdetok is a command, and a VS Code task
@@ -260,8 +260,8 @@ magnitude mean something.
   23 times slower, thousands of names invented, kernel signatures lost.
 - **TexSoup** is simpler, and enough for a well-formed file.
 
-And latexdetok is young: version 0.2, one author, tried on one corpus — about
-960 physics course files written by the same hand. Its rule that nothing valid
+And latexdetok is young: version 0.8, one author, tried on one corpus — about
+2,000 physics course files written by the same hand. Its rule that nothing valid
 is an error was checked there, on the 107 files that compile (a recent log, with
 no error); on other packages and other habits, expect infos and warnings it has
 not yet learnt to hold back. It needs Python 3.13, knows nothing of incremental
@@ -289,7 +289,7 @@ private tools:
 
 | Project | Language | Tolerance | Catcodes | The document's own macros | Diagnostics |
 | --- | --- | --- | --- | --- | --- |
-| latexdetok | Python, stdlib | never raises, reports | a table per group | learned, expanded, mapped back | 27 codes, with the fix |
+| latexdetok | Python, stdlib | never raises, reports | a table per group | learned, expanded, mapped back | 56 codes, with the fix |
 | [pylatexenc 3](https://github.com/phfaist/pylatexenc) | Python, stdlib | recovery nodes | `@` settable | a parser to write oneself | exceptions |
 | [TexSoup](https://github.com/alvinwan/TexSoup) | Python | unclosed groups | `@` in names | no | no |
 | [plasTeX](https://github.com/plastex/plastex) | Python | little | real | executed | the engine's |
@@ -383,7 +383,7 @@ import, then the first search through `kpsewhich`. The server pays that once.
 Settings travel in `initializationOptions`: `language` (`en`, `fr`),
 `followInputs` and `expand`.
 
-The project's [`latexdetok.txt`](#declaring-your-own-commands) is read again at
+The project's [`latexdetok.txt`](https://github.com/antnardo/latexdetok#declaring-your-own-commands) is read again at
 every analysis, and the server asks the editor to watch it: create it, edit it
 or delete it, and the open documents are underlined anew. An editor that does
 not watch files catches up at the next keystroke.

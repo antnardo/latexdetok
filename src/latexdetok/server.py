@@ -23,6 +23,11 @@ the lines given and only uses the path to find the neighbours (`\\input`,
 time — half-written commands, environments not yet closed — which is exactly
 what the tolerance of the package is for: it never refuses, it reports.
 
+The project's table of signatures (`latexdetok.txt`, see `project`) is read
+again at every analysis. A client that can watch files is also asked to watch
+that name: the file edited, created or deleted, every open document is analysed
+again without waiting for a keystroke in it.
+
 Settings arrive in `initializationOptions`: `language` (`en`, `fr`),
 `followInputs` and `expand`, which turn off the two readings that cost.
 
@@ -61,6 +66,7 @@ from latexdetok.analyse import TexFile
 from latexdetok.checks import check
 from latexdetok.diagnostics import Repair, Severity, TexDiagnostic
 from latexdetok.messages import set_language
+from latexdetok.project import SIGNATURE_FILE
 from latexdetok.resolution import split_lines
 
 __all__ = ["SEVERITIES", "code_actions", "diagnose", "main", "server"]
@@ -318,6 +324,30 @@ def _code_action(params: types.CodeActionParams) -> list[types.CodeAction]:
 @server.feature(types.INITIALIZE)
 def _initialize(params: types.InitializeParams) -> None:
     settings.read(params.initialization_options)
+
+
+@server.feature(types.INITIALIZED)
+def _initialized(params: types.InitializedParams) -> None:
+    """Ask the client to watch the tables of signatures, if it lets itself be asked."""
+    workspace = server.client_capabilities.workspace
+    watching = workspace.did_change_watched_files if workspace else None
+    if watching is None or not watching.dynamic_registration:
+        return
+    options = types.DidChangeWatchedFilesRegistrationOptions(
+        watchers=[types.FileSystemWatcher(glob_pattern=f"**/{SIGNATURE_FILE}")]
+    )
+    registration = types.Registration(
+        id=SIGNATURE_FILE, method=types.WORKSPACE_DID_CHANGE_WATCHED_FILES, register_options=options
+    )
+    server.client_register_capability(types.RegistrationParams(registrations=[registration]))
+
+
+@server.feature(types.WORKSPACE_DID_CHANGE_WATCHED_FILES)
+def _watched(params: types.DidChangeWatchedFilesParams) -> None:
+    # Which documents a table serves depends on their masters: all of them are read again.
+    if any(event.uri.endswith(f"/{SIGNATURE_FILE}") for event in params.changes):
+        for uri in list(server.workspace.text_documents):
+            _schedule(uri)
 
 
 @server.feature(types.TEXT_DOCUMENT_DID_OPEN)

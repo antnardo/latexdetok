@@ -36,6 +36,7 @@ from latexdetok.classes import Position, TexCommand, TexContainer, TexGroup
 from latexdetok.diagnostics import TexDiagnostic
 from latexdetok.logger import verbose_logging
 from latexdetok.parser import BranchRegion, CatcodeRegions, TexParser
+from latexdetok.project import ProjectSignatures, read_project
 from latexdetok.resolution import TexmfResolver, read_lines, root_of
 from latexdetok.signatures import SignatureRegistry
 
@@ -89,6 +90,8 @@ class TexFile:
         self.catcode_changes: list[CatcodeChange] = []
         self.root: Path | None = None
         self.follow_inputs = False
+        # What the project declares, in the `latexdetok.txt` of the last analysis (see `project`).
+        self.project = ProjectSignatures()
         # Tables forced here and there, and decided branches (see `TexParser`): an expanded view.
         self.catcode_regions: CatcodeRegions | None = None
         self.branch_regions: Sequence[BranchRegion] = ()
@@ -101,7 +104,12 @@ class TexFile:
         """Trace the analysis of this file on the console."""
         self.verbose = verbose
 
-    def analyse(self, verbose: bool | None = None, follow_inputs: bool = False) -> TexGroup:
+    def analyse(
+        self,
+        verbose: bool | None = None,
+        follow_inputs: bool = False,
+        signature_file: bool | str | PathLike[str] = True,
+    ) -> TexGroup:
         """Analyse (or re-analyse) the lines. Never raises: whatever does not match
         is read flat, and reported in `self.diagnostics` (see `diagnostics`).
         `verbose=None` keeps the current setting.
@@ -113,6 +121,11 @@ class TexFile:
         their content does not enter the tree. A chapter that declares its master
         (`% !TEX root = ./EM.tex`) is read after that master's preamble, noted in
         `self.root`.
+
+        `signature_file` is the table of signatures the project declares: looked
+        for beside the document then beside its master (`latexdetok.txt`), none
+        with `False`, or the path given (see `project`). What was read is in
+        `self.project`; a line at fault is a warning of `self.diagnostics`.
         """
         if verbose is not None:
             self.set_verbose(verbose)
@@ -121,13 +134,17 @@ class TexFile:
         catcodes = CatcodeTable.package() if package else CatcodeTable.latex()
         signatures = SignatureRegistry.kernel()
         resolver = None
-        self.root = None
+        root = root_of(self.src_file, self.lines) if self.src_file is not None else None
+        self.root = root if follow_inputs else None
+        self.project = self._read_project(signature_file, root)
+        # Before any source is read: what a source defines wins over what is declared.
+        for signature in self.project.signatures:
+            signatures.define(signature)
         if follow_inputs:
-            self.root = root_of(self.src_file, self.lines) if self.src_file is not None else None
             # The master is what gets compiled: searches start from its folder.
             main = self.root or self.src_file
             folder = main.parent if main is not None else Path.cwd()
-            resolver = TexmfResolver(folder, main=self.src_file)
+            resolver = TexmfResolver(folder, main=self.src_file, declared=self.project.signatures)
             if self.root is not None:
                 catcodes = (
                     resolver.include(signatures, self.root.name, "tex", catcodes, preamble_only=True)
@@ -145,11 +162,14 @@ class TexFile:
         )
         with verbose_logging(self.verbose):
             self.container = parser.parse()
-        self.diagnostics = parser.diagnostics
+        self.diagnostics = [*self.project.diagnostics, *parser.diagnostics]
         self.fragment = parser.fragment
         self.signatures = parser.signatures
         self.catcode_changes = parser.catcode_changes
         return self.container
+
+    def _read_project(self, setting: bool | str | PathLike[str], root: Path | None) -> ProjectSignatures:
+        return read_project(setting, self.src_file, root, self.lines)
 
     def content(self) -> str:
         """The LaTeX the tree rewrites: blanks collapsed, lines ending in `\\n`; the file is `rewrite`'s."""

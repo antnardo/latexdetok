@@ -60,12 +60,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--no-inputs", action="store_true", help="do not read the loaded files (\\input, \\usepackage…)"
     )
     checking.add_argument("--no-expand", action="store_true", help="do not expand the macros")
+    declared = checking.add_mutually_exclusive_group()
+    declared.add_argument(
+        "--signatures",
+        type=Path,
+        metavar="PATH",
+        help="the project's table of signatures, instead of the latexdetok.txt beside each document",
+    )
+    declared.add_argument(
+        "--no-signatures", action="store_true", help="do not look for a latexdetok.txt beside the documents"
+    )
     checking.add_argument("--color", choices=("auto", "always", "never"), default="auto")
     options = parser.parse_args(argv)
     if STDIN in options.paths and len(options.paths) > 1:
         checking.error(say("cli.stdin-alone"))
     if options.stdin_filename is not None and STDIN not in options.paths:
         checking.error(say("cli.stdin-filename-without-stdin"))
+    if options.signatures is not None and not options.signatures.is_file():
+        checking.error(say("cli.no-signatures", path=options.signatures))
     return _check(options)
 
 
@@ -83,7 +95,12 @@ def _check(options: argparse.Namespace) -> int:
             print(say("cli.unreadable", path=path, error=error), file=sys.stderr)
             status = UNREADABLE
             continue
-        diagnostics = check(tex, follow_inputs=not options.no_inputs, expanded=not options.no_expand)
+        diagnostics = check(
+            tex,
+            follow_inputs=not options.no_inputs,
+            expanded=not options.no_expand,
+            signature_file=options.signatures or not options.no_signatures,
+        )
         counts.update(diagnostic.severity for diagnostic in diagnostics)
         shown = [d for d in diagnostics if options.infos or d.severity is not Severity.INFO]
         hidden += len(diagnostics) - len(shown)

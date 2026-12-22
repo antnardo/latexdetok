@@ -77,6 +77,7 @@ __all__ = [
     "Mode",
     "SignatureRegistry",
     "parse_spec",
+    "read_declaration",
 ]
 
 # Through the package, not through `__file__`: compiled, this module lives in `_mypyc/` (see `compilation`).
@@ -280,6 +281,29 @@ class EnvironmentSignature:
     @property
     def spec(self) -> str:
         return "verbatim" if self.verbatim else " ".join(str(argument) for argument in self.arguments)
+
+
+def read_declaration(line: str) -> CommandSignature | EnvironmentSignature | None:
+    """The signature a line of a table declares; None for a comment or a blank line.
+
+    Raises `ValueError` for a line that cannot be read.
+    """
+    text = line.strip()
+    if not text or text.startswith("#"):
+        return None
+    parts = text.split(None, 2)
+    if len(parts) < 2:
+        raise ValueError(f"“name mode signature” expected, read {text!r}")
+    name, mode_name = parts[0], parts[1]
+    spec = parts[2] if len(parts) == 3 and parts[2] != "-" else ""
+    if mode_name not in Mode:
+        raise ValueError(f"mode {mode_name!r}: one of {', '.join(Mode)} expected")
+    mode = Mode(mode_name)
+    if name.startswith("{") and name.endswith("}") and len(name) > 2:
+        return EnvironmentSignature.from_spec(name[1:-1], spec, mode)
+    if name.startswith("\\") and len(name) > 1:
+        return CommandSignature.from_spec(name[1:], spec, mode)
+    raise ValueError(f"name {name!r}: `\\name` or `{{name}}` expected")
 
 
 @dataclass(frozen=True, slots=True)
@@ -660,24 +684,12 @@ class SignatureRegistry:
     def load(self, lines: Iterable[str], origin: str = "<table>") -> None:
         """Load a table; raises `ValueError` with the offending line."""
         for lineno, line in enumerate(lines, start=1):
-            text = line.strip()
-            if not text or text.startswith("#"):
-                continue
-            parts = text.split(None, 2)
-            if len(parts) < 2:
-                raise ValueError(f"{origin}:{lineno}: “name mode signature” expected, read {line.strip()!r}")
-            name, mode_name = parts[0], parts[1]
-            spec = parts[2] if len(parts) == 3 and parts[2] != "-" else ""
             try:
-                mode = Mode(mode_name)
-                if name.startswith("{") and name.endswith("}") and len(name) > 2:
-                    self.define(EnvironmentSignature.from_spec(name[1:-1], spec, mode))
-                elif name.startswith("\\") and len(name) > 1:
-                    self.define(CommandSignature.from_spec(name[1:], spec, mode))
-                else:
-                    raise ValueError(f"name {name!r}: `\\name` or `{{name}}` expected")
+                signature = read_declaration(line)
             except ValueError as error:
                 raise ValueError(f"{origin}:{lineno}: {error}") from error
+            if signature is not None:
+                self.define(signature)
 
     def __len__(self) -> int:
         return len(self._commands) + len(self._environments)

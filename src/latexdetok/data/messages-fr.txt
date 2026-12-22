@@ -18,6 +18,7 @@ cli.unreadable                                  {path} : illisible : {error}
 cli.hidden                                      ({count} masquées, voir --infos)
 cli.stdin-alone                                 « - » lit l'entrée standard : il va seul, sans autre chemin
 cli.stdin-filename-without-stdin                --stdin-filename dit de quoi « - » est le contenu : donner « - » comme chemin
+cli.no-signatures                               --signatures : {path} : fichier introuvable
 
 # Structure : ce qui n'a pas été fermé
 unclosed-brace                                  « { » jamais fermée
@@ -191,3 +192,7 @@ file-not-found.fix                              cherché dans le dossier du docu
 file-not-found.fix.include                      LaTeX n'en avertit que (« No file »), et le chapitre manque au document
 unknown-command                                 « {command} » inconnue : « {match} » ?
 unknown-environment                             environnement « {name} » inconnu : « {match} » ?
+
+# La table de signatures du projet (`latexdetok.txt`)
+signature-file                                  {path}:{line} : ligne ignorée : {error}
+signature-file.unreadable                       {path} : illisible : {error}

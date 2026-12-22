@@ -154,6 +154,7 @@ CATALOGUE: dict[str, str] = {
     "unclosed-verbatim": "verbatim never closed",
     "verb-across-lines": "“\\verb” not closed on its line",
     "verbatim-braces": "unbalanced braces in the argument of a verbatim command",
+    "signature-file": "a line of the project's `latexdetok.txt` that cannot be read, or the file itself",
 }
 
 

@@ -18,6 +18,7 @@ cli.unreadable                                  {path}: unreadable: {error}
 cli.hidden                                      ({count} hidden, see --infos)
 cli.stdin-alone                                 `-` reads the standard input: it goes alone, without other paths
 cli.stdin-filename-without-stdin                --stdin-filename says what `-` is the content of: give `-` as the path
+cli.no-signatures                               --signatures: {path}: no such file
 
 # Structure: what was never closed
 unclosed-brace                                  “{” never closed
@@ -191,3 +192,7 @@ file-not-found.fix                              looked for in the document's fol
 file-not-found.fix.include                      LaTeX only warns (“No file”), and the chapter is missing from the document
 unknown-command                                 “{command}” unknown: “{match}”?
 unknown-environment                             environment “{name}” unknown: “{match}”?
+
+# The project's table of signatures (`latexdetok.txt`)
+signature-file                                  {path}:{line}: line skipped: {error}
+signature-file.unreadable                       {path}: unreadable: {error}

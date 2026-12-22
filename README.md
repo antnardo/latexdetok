@@ -89,7 +89,8 @@ intro.tex:8:1: error [crossed-environment] “\begin{itemize}” closed by “\e
   and a hand-written table covers the common packages
   (amsmath, graphicx, siunitx, gensymb, beamer, booktabs, enumitem…); the definitions of
   the file (`\newcommand`, `\def`, `\NewDocumentCommand`, `\newenvironment`…)
-  are learned while reading, and end with their group, as in TeX.
+  are learned while reading, and end with their group, as in TeX. What neither
+  knows, a project declares in a [`latexdetok.txt`](#declaring-your-own-commands).
 - **Catcodes**: `\makeatletter`, `\catcode`, `\ExplSyntaxOn` and the
   `\ProvidesExplPackage` that implies it, group by group.
 - **Inclusions**: `\input`, `\usepackage`, `\documentclass` looked for the way
@@ -230,9 +231,9 @@ magnitude mean something.
   positions, tolerant parsing with recovery nodes. Above all, it is made to be
   extended from the outside — a specification brings its own parser, a construct
   can change the parsing state, the context database is filtered and composed by
-  category. Describing a package latexdetok does not know means editing its
-  `data/packages.txt`, that is, the package itself; and in compiled mode,
-  latexdetok's classes cannot be subclassed. pylatexenc also converts, both ways
+  category. What one tells latexdetok from the outside is the signature of a
+  command or an environment, in a `latexdetok.txt`, and no more; and in compiled
+  mode, its classes cannot be subclassed. pylatexenc also converts, both ways
   (`latex_to_text`, `latexencode`), where `to_text` only renders prose to search
   in. Version 3 is still a beta.
 - **pandoc** is the most complete expander among the tolerant tools: delimited
@@ -338,6 +339,31 @@ without writing one.
 cat cours.tex | latexdetok check - --json --stdin-filename cours.tex
 ```
 
+### Declaring your own commands
+
+Some commands are out of reach: those of a package the tables do not cover,
+those a document builds while it runs (expl3, `\csname`). Their arguments are
+bound to nothing, and what is reported around them may be wrong. Declare them in
+a `latexdetok.txt`, one per line — name, mode (`any`, `text` or `math`),
+signature in the format of `\NewDocumentCommand`:
+
+```text
+# optional colour, then the text
+\badge       any    o m
+\ruleoff     any    -
+{framed}     text   o m
+```
+
+The file is looked for beside the document, then beside the master a chapter
+declares with `% !TEX root`; the first one found is the only one read. It wins
+over the tables of the package, and a definition read in the source
+(`\newcommand`, a personal `.sty`) wins over it. A line that cannot be read is
+skipped and reported as a warning, with its number.
+
+The API, the command line and the language server all read it.
+`latexdetok check --signatures PATH` designates another file, and
+`--no-signatures` ignores the one that is there.
+
 ## In an editor
 
 A command run on a file answers about what was saved. A **language server**
@@ -356,6 +382,11 @@ import, then the first search through `kpsewhich`. The server pays that once.
 
 Settings travel in `initializationOptions`: `language` (`en`, `fr`),
 `followInputs` and `expand`.
+
+The project's [`latexdetok.txt`](#declaring-your-own-commands) is read again at
+every analysis, and the server asks the editor to watch it: create it, edit it
+or delete it, and the open documents are underlined anew. An editor that does
+not watch files catches up at the next keystroke.
 
 It also offers **quick fixes**: where a diagnostic knows how to repair itself —
 the four openings that never close, and the brace too many — the editor's ⌥⌘.
@@ -502,6 +533,7 @@ python3 scripts/fingerprints.py path/to/corpus --inputs --expand -o before.json
 | `parser.py`, `binding.py` | tokeniser, binding of the arguments |
 | `catcodes.py`, `characters.py` | character categories, names |
 | `signatures.py`, `definitions.py`, `data/` | signatures of the kernel and of the common packages, definitions learned |
+| `project.py` | the signatures a project declares, in its `latexdetok.txt` |
 | `conditions.py`, `expansion.py` | conditionals, expanded view |
 | `resolution.py` | loaded files, `kpsewhich` |
 | `messages.py`, `data/messages-*.txt` | messages, one language per file |

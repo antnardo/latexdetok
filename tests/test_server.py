@@ -336,6 +336,36 @@ class TestScheduling:
         await self.settle()
 
 
+class TestSignatureFile:
+    """The project's `latexdetok.txt`, edited while its documents are open."""
+
+    TABLE = "\\motif any v\n"
+    SOURCE = "\\begin{document}\n\\motif|$|\n\\end{document}\n"
+
+    def test_every_analysis_reads_it_again(self, tmp_path):
+        uri, table = uri_of(tmp_path / "cours.tex"), tmp_path / "latexdetok.txt"
+        absent = diagnose(self.SOURCE, uri)
+        table.write_text(self.TABLE, encoding="utf-8")
+        created = diagnose(self.SOURCE, uri)
+        table.write_text("\\motif\n", encoding="utf-8")
+        edited = diagnose(self.SOURCE, uri)
+        table.unlink()
+        assert (absent != [], created, "signature-file" in {d.code for d in edited}) == (True, [], True)
+        assert diagnose(self.SOURCE, uri) == absent
+
+    @pytest.mark.parametrize(
+        ("name", "expected"), [("latexdetok.txt", ["file:///a.tex", "file:///b.tex"]), ("notes.txt", [])]
+    )
+    def test_a_change_reads_every_open_document_again(self, monkeypatch, name, expected):
+        scheduled = []
+        opened = {"file:///a.tex": None, "file:///b.tex": None}
+        monkeypatch.setattr(lsp, "server", SimpleNamespace(workspace=SimpleNamespace(text_documents=opened)))
+        monkeypatch.setattr(lsp, "_schedule", scheduled.append)
+        event = types.FileEvent(uri=f"file:///ici/{name}", type=types.FileChangeType.Deleted)
+        lsp._watched(types.DidChangeWatchedFilesParams(changes=[event]))
+        assert scheduled == expected
+
+
 class TestOverTheProtocol:
     """The server as an editor sees it: a process, the protocol on its standard input."""
 
@@ -442,3 +472,37 @@ def test_without_pygls_the_command_says_what_to_install():
     blocked = "import sys; sys.modules['lsprotocol'] = None; import latexdetok.server"
     done = subprocess.run([sys.executable, "-c", blocked], capture_output=True, text=True)
     assert (done.returncode, 'pip install "latexdetok[lsp]"' in done.stderr) == (1, True)
+
+    def test_the_signature_file_created_while_a_document_is_open(self, tmp_path):
+        """The client is asked to watch the file, and told of it, gets new diagnostics without a keystroke."""
+        uri, table = uri_of(tmp_path / "cours.tex"), tmp_path / "latexdetok.txt"
+        capabilities = {"workspace": {"didChangeWatchedFiles": {"dynamicRegistration": True}}}
+        with subprocess.Popen(
+            [sys.executable, "-m", "latexdetok.server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        ) as process:
+
+            def until(method):
+                while (message := self.receive(process)).get("method") != method:
+                    pass
+                return message["params"]
+
+            def notify(method, params):
+                self.send(process, {"jsonrpc": "2.0", "method": method, "params": params})
+
+            try:
+                params = {"processId": None, "rootUri": None, "capabilities": capabilities}
+                self.send(process, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params})
+                self.receive(process)
+                notify("initialized", {})
+                (registered,) = until("client/registerCapability")["registrations"]
+                document = {"uri": uri, "languageId": "latex", "version": 1, "text": TestSignatureFile.SOURCE}
+                notify("textDocument/didOpen", {"textDocument": document})
+                before = until("textDocument/publishDiagnostics")["diagnostics"]
+                table.write_text(TestSignatureFile.TABLE, encoding="utf-8")
+                notify("workspace/didChangeWatchedFiles", {"changes": [{"uri": uri_of(table), "type": 1}]})
+                after = until("textDocument/publishDiagnostics")["diagnostics"]
+            finally:
+                process.stdin.close()
+                process.kill()
+        assert registered["registerOptions"]["watchers"][0]["globPattern"] == "**/latexdetok.txt"
+        assert (before != [], after) == (True, [])

@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ### Added
 
+- A project declares its own signatures, in a `latexdetok.txt` beside the
+  document or beside the master its `% !TEX root` declares, in the format of
+  `data/packages.txt` (`\badge any o m`, `{framed} text o m`). It wins over the
+  tables of the package, and what the source defines wins over it. The API, the
+  command line and the language server read it; `signature_file=` of `analyse`
+  and `check`, `--signatures PATH` and `--no-signatures` designate another file
+  or ignore it. A line that cannot be read is skipped and reported as a warning,
+  `signature-file`, with its number. The language server has the editor watch the
+  file, and reads the open documents again when it changes (#1).
 - A signature says which arguments are typeset: a `-` before the type, in the
   tables and in `SignatureRegistry.load`, marks one that LaTeX does not print
   where it is written — `\textcolor any o -m m`. It is read into

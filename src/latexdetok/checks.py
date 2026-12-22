@@ -32,16 +32,21 @@ __all__ = ["DocumentFiles", "check", "diagnose", "in_source"]
 
 
 def check(
-    source: TexFile | str | PathLike[str], *, follow_inputs: bool = True, expanded: bool = True
+    source: TexFile | str | PathLike[str],
+    *,
+    follow_inputs: bool = True,
+    expanded: bool = True,
+    signature_file: bool | str | PathLike[str] = True,
 ) -> list[TexDiagnostic]:
     """The diagnostics of a document, at source positions, in the order of the text.
 
     A `TexFile` that is given is re-analysed with these settings. `follow_inputs`
     reads the loaded files (see `TexFile.analyse`), `expanded` expands the user's
     macros; without them, an environment that a macro closes passes for unclosed.
+    `signature_file` is the project's table of signatures, looked for by default.
     """
     tex = source if isinstance(source, TexFile) else TexFile(source)
-    tex.analyse(follow_inputs=follow_inputs)
+    tex.analyse(follow_inputs=follow_inputs, signature_file=signature_file)
     if not expanded:
         files = DocumentFiles(tex) if follow_inputs else None
         return _sorted([*tex.diagnostics, *read_meaning(tex, files)])
@@ -54,7 +59,9 @@ def diagnose(view: ExpandedFile) -> list[TexDiagnostic]:
     Loaded files are only looked for if the view followed them.
     """
     files = DocumentFiles(view) if view.follow_inputs else None
-    return in_source(view, [*view.diagnostics, *read_meaning(view, files)])
+    found = in_source(view, [*view.diagnostics, *read_meaning(view, files)])
+    # What is wrong in the project's table lies in the source already.
+    return _sorted([*view.source.project.diagnostics, *found])
 
 
 class DocumentFiles:

@@ -331,6 +331,26 @@ the master's preamble; `root` notes it.
 
 ```
 
+A command nothing defines, neither the source nor the tables of the package, is
+declared in a `latexdetok.txt` beside the document, or beside its master. A line
+that cannot be read is reported and does not stop the others.
+
+```pycon
+>>> _ = (folder / "badge.tex").write_text("\\badge[red]{new}\n", encoding="utf-8")
+>>> badge = TexFile(folder / "badge.tex")
+>>> badge.analyse()[0].signature is None
+True
+>>> _ = (folder / "latexdetok.txt").write_text("\\badge any o m\n\\ruleoff\n", encoding="utf-8")
+>>> badge.analyse()[0].signature.spec
+'o m'
+>>> [(d.code, str(d.severity)) for d in badge.diagnostics]
+[('signature-file', 'warning')]
+>>> badge.analyse(signature_file=False)[0].signature is None
+True
+>>> (folder / "latexdetok.txt").unlink()
+
+```
+
 ## The expanded view
 
 `expand` returns a view where the user's macros are replaced by their bodies

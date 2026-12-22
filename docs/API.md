@@ -21,6 +21,7 @@ The few examples on this page run like those of `EXAMPLES.md`
 - [`parser`: the tokeniser](#parser-the-tokeniser)
 - [`catcodes`: character categories](#catcodes-character-categories)
 - [`signatures`: signatures, bodies, booleans](#signatures-signatures-bodies-booleans)
+- [`project`: the signatures a project declares](#project-the-signatures-a-project-declares)
 - [`definitions`: what a command defines](#definitions-what-a-command-defines)
 - [`binding`: binding the arguments](#binding-binding-the-arguments)
 - [`conditions`: TeX's conditionals](#conditions-texs-conditionals)
@@ -51,7 +52,8 @@ The few examples on this page run like those of `EXAMPLES.md`
 - **Signatures**: in the format of `\NewDocumentCommand` (ltcmd): `s o m` for
   `\section`. The LaTeX2e kernel comes from the tables `data/kernel*.txt`; the
   common packages, from `data/packages.txt`, written by hand (their `.sty` are
-  not read, see `resolution`). The rest keeps the heuristics.
+  not read, see `resolution`); those of a project, from its `latexdetok.txt`
+  (see `project`). The rest keeps the heuristics.
 - **Compiled mode**: if the mypyc extensions match the sources, the thirteen
   modules of the core run compiled (see
   [`compilation`](#compilation-compiled-modules)); the API is the same.
@@ -105,7 +107,7 @@ from latexdetok import (
 | `logger` | `logger` | the `latexdetok` log |
 | `COMPILED` | `compilation` | are the compiled modules running? |
 
-`semantics`, `rendering`, `resolution`, `conditions`, `definitions`, `binding`
+`semantics`, `rendering`, `resolution`, `project`, `conditions`, `definitions`, `binding`
 and `characters` are imported from their module (`from latexdetok.rendering
 import outline`).
 
@@ -139,7 +141,8 @@ Attributes:
 | `container` | `TexGroup` | the root of the tree, the environment `latexfile`; empty before `analyse()` |
 | `diagnostics` | `list[TexDiagnostic]` | what could not be matched, in the text as it is written (see `check` for a document) |
 | `fragment` | `bool` | no `\documentclass`, no `document`, no `% !TEX root`: a file another one includes |
-| `signatures` | `SignatureRegistry` | the kernel and the definitions learned during the analysis |
+| `signatures` | `SignatureRegistry` | the kernel, what the project declares, and the definitions learned during the analysis |
+| `project` | `ProjectSignatures` | the `latexdetok.txt` the last analysis read (see [`project`](#project-the-signatures-a-project-declares)) |
 | `catcode_changes` | `list[CatcodeChange]` | the category changes that were read |
 | `root` | `Path \| None` | the master document declared by `% !TEX root`, if the analysis followed it |
 | `follow_inputs` | `bool` | the setting of the last analysis |
@@ -151,7 +154,7 @@ Methods:
 
 | Method | Returns | Role |
 | --- | --- | --- |
-| `analyse(verbose=None, follow_inputs=False)` | `TexGroup` | analyses (or re-analyses) the lines; the root is also in `container` |
+| `analyse(verbose=None, follow_inputs=False, signature_file=True)` | `TexGroup` | analyses (or re-analyses) the lines; the root is also in `container` |
 | `content()` | `str` | a rewriting of the source from the tree, multiple spaces collapsed, lines ending in `\n` whatever the file's; for the file as it is written, `rewrite(tex, [])` |
 | `raw_text(container)` | `str` | the exact source between the positions of a node of this file, line endings as written; `ValueError` for a node of another file |
 | `text_between(start, end)` | `str` | the exact source from `start` to `end` (excluded), line endings as written: any span of the file, a diagnostic's or one `ExpandedFile.source_span` brings back; a column beyond the text of its line designates the end of that line; `ValueError` if `end` comes before `start` |
@@ -169,6 +172,10 @@ master's), then the texmf trees through `kpsewhich`. The files of the
 distribution are found but not read; the user's are read, for their definitions.
 A chapter that declares `% !TEX root = …` is read after the preamble of its
 master, and its inclusions are looked for from the master's folder.
+
+`signature_file` is the project's table of signatures: `True` looks for a
+`latexdetok.txt`, `False` reads none, a path designates another file (see
+[`project`](#project-the-signatures-a-project-declares)).
 
 ### `read_lines`
 
@@ -203,7 +210,7 @@ here.
 ### `check`
 
 ```python
-check(source: TexFile | str | PathLike[str], *, follow_inputs: bool = True, expanded: bool = True) -> list[TexDiagnostic]
+check(source: TexFile | str | PathLike[str], *, follow_inputs: bool = True, expanded: bool = True, signature_file: bool | str | PathLike[str] = True) -> list[TexDiagnostic]
 ```
 
 The diagnostics of a document, at source positions, in the order of the text:
@@ -212,7 +219,7 @@ is re-analysed with these settings. `follow_inputs` reads the loaded files and
 looks for the ones that are missing; `expanded` expands the user's macros and
 reads the diagnostics in the view, then brings them back to the source. Without
 expansion, a structure a macro closes (`\begin{equation}` … `\eeq`) passes for
-unclosed.
+unclosed. `signature_file` is that of `TexFile.analyse`.
 
 A diagnostic whose start is written by a macro body is placed on the use, and
 its message says so: “written by “\beq””, “written by “\x” inside “\y”” when the
@@ -405,7 +412,7 @@ behave apart — each one compiled with LuaLaTeX or read in the kernel.
 
 ```bash
 latexdetok check CHEMIN… [--stdin-filename PATH] [--json] [--infos] [--no-inputs] [--no-expand]
-                         [--color auto|always|never]
+                         [--signatures PATH | --no-signatures] [--color auto|always|never]
 ```
 
 A folder gives all its `.tex`. The path `-` reads the document from the
@@ -414,6 +421,9 @@ standard input, goes alone, and takes its name and its folder from
 the inclusions are looked for in the current folder. The rendering of
 `render_text`, infos hidden without `--infos`, then a summary
 (`2 errors, 1 warning, 0 info`); with `--json`, one single array for every file.
+`--signatures` designates the table of signatures, for every document given, and
+`--no-signatures` ignores the `latexdetok.txt` beside them; a table designated
+and missing is a usage error.
 Exit codes: 0 with no error, 1 with at least one error, 2 for an unreadable
 file. `main(argv)` (in `latexdetok.__main__`) returns that code.
 
@@ -944,6 +954,9 @@ own copy of the kernel.
 | `load(lines, origin="<table>")` | `None` | loads a table; `ValueError` with the offending line |
 | `len(registry)` | `int` | the number of command and environment signatures |
 
+`read_declaration(line)` reads one line of a table: its signature, `None` for a
+comment or a blank line, `ValueError` for a line that cannot be read.
+
 The format of a table: one line per name, `\name mode signature` or
 `{environment} mode signature`, `-` for an empty signature, `verbatim` for an
 environment read without analysis; `#` starts a comment. A `-` before the type
@@ -962,6 +975,34 @@ arguments of an environment.
 CommandSignature(name='vect', arguments=(ArgumentSpec(kind='m', long=False, default=None, delimiters='', typeset=True),), starred=False, mode=<Mode.MATH: 'math'>)
 
 ```
+
+## `project`: the signatures a project declares
+
+A `latexdetok.txt` declares the commands and environments no reading of the
+source finds: those of a package the tables do not cover, those a document
+builds while it runs. Its format is that of a table (see
+[`SignatureRegistry`](#signatureregistry)).
+
+- **Where**: beside the document, otherwise beside the master its `% !TEX root`
+  declares, `follow_inputs` or not. The first one found is the only one read; the
+  folders above are not walked. Lines given without a `path` have no folder, and
+  only a designated file is read for them.
+- **Who wins**: a definition of the source (the document, the preamble of its
+  master, a personal `.sty`), then the project's table, then those of the
+  package. A `\providecommand` gives way to a declared name, as it does to a
+  package's.
+- **A line at fault** is skipped, and the others count. It gives a `warning` of
+  code `signature-file`, on the first line of the document, whose message names
+  the file and the line; so does a designated file that cannot be read. Nothing
+  is raised.
+- **When**: the file is read again at every analysis. The expanded view keeps
+  what its source was read with.
+
+| Name | Contents |
+| --- | --- |
+| `SIGNATURE_FILE` | `"latexdetok.txt"` |
+| `ProjectSignatures` | a frozen dataclass: `path` (`None` if there is no file), `signatures`, `diagnostics` |
+| `read_project(setting, source, root, lines)` | the `ProjectSignatures` of the document `source`, whose master is `root` and whose lines are `lines`; `setting` is the `signature_file` of `analyse` |
 
 ## `definitions`: what a command defines
 
@@ -1038,11 +1079,13 @@ unbound type stops the binding.
 ### `TexmfResolver`
 
 ```python
-TexmfResolver(folder: Path, main: Path | None = None)
+TexmfResolver(folder: Path, main: Path | None = None, declared: tuple[CommandSignature | EnvironmentSignature, ...] = ())
 ```
 
 Reads, for one analysis, the definitions of the loaded files. `folder` is the
-build folder; `main`, the main document (never re-read if it includes itself).
+build folder; `main`, the main document (never re-read if it includes itself);
+`declared`, the project's signatures, already in the registry: what a file
+teaches is kept from one analysis to the next, separately for each table.
 The files of the distribution are found but never read: their signatures are
 written by hand in `data/packages.txt` (see the header of `resolution` for the
 measurement that settled it).
@@ -1431,7 +1474,7 @@ process, which is the whole reason it is a server.
 | --- | --- |
 | `diagnose(text, uri, encoding="utf-16")` | the diagnostics of a buffer as `lsprotocol` writes them, columns counted in `encoding`; the folder of `uri` is where the inclusions are looked for, and an untitled buffer has none |
 | `code_actions(text, uri, span, encoding="utf-16")` | the quick fixes offered over `span`: one per diagnostic that carries a `Repair`, with the edit the editor applies, `span` and edits counted in `encoding` |
-| `server` | the `LanguageServer`: the four notifications an editor sends — open, change, save, close — and the quick fixes it asks for |
+| `server` | the `LanguageServer`: the four notifications an editor sends — open, change, save, close —, the quick fixes it asks for, and the changes of a `latexdetok.txt`, which it is asked to watch |
 | `settings` | what `initializationOptions` may change: `language` (`en`, `fr`), `followInputs`, `expand` |
 | `SEVERITIES` | the three severities of the package, in the four of the protocol |
 | `main()` | `server.start_io()`, what the console script runs |

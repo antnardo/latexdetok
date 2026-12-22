@@ -146,3 +146,31 @@ class TestStandardInput:
         with pytest.raises(SystemExit):
             main(["check", str(path), "--stdin-filename", "autre.tex"])
         assert "--stdin-filename" in capsys.readouterr().err
+
+
+class TestSignatures:
+    """The project's table: found beside the document, designated, or ignored."""
+
+    @pytest.fixture
+    def source(self, tmp_path):
+        write(tmp_path, "latexdetok.txt", "\\seul\n")
+        return write(tmp_path, "cours.tex", "\\begin{document}\nx\n\\end{document}\n")
+
+    def test_found_beside_the_document(self, source, capsys):
+        assert main(["check", str(source)]) == 0
+        assert "latexdetok.txt:1: " in capsys.readouterr().out
+
+    def test_ignored(self, source, capsys):
+        assert main(["check", "--no-signatures", str(source)]) == 0
+        assert "signature-file" not in capsys.readouterr().out
+
+    def test_designated(self, source, tmp_path, capsys):
+        other = write(tmp_path, "mine.txt", "\\x any m\n\\y\n")
+        main(["check", "--signatures", str(other), str(source)])
+        out = capsys.readouterr().out
+        assert "mine.txt:2: " in out and "latexdetok.txt" not in out
+
+    def test_designated_and_missing(self, source, tmp_path, capsys):
+        with pytest.raises(SystemExit) as stop:
+            main(["check", "--signatures", str(tmp_path / "absent.txt"), str(source)])
+        assert stop.value.code == 2 and "absent.txt" in capsys.readouterr().err

@@ -99,10 +99,12 @@ import re
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from io import StringIO
 from itertools import accumulate, pairwise
+from os import PathLike
+from pathlib import Path
 
 from latexdetok.analyse import TexFile
 from latexdetok.catcodes import CatcodeTable
@@ -122,6 +124,7 @@ from latexdetok.definitions import DEFINING_COMMANDS
 from latexdetok.export import Edit, rewrite
 from latexdetok.logger import logger
 from latexdetok.parser import BranchRegion
+from latexdetok.project import ProjectSignatures
 from latexdetok.signatures import ArgumentSpec, EnvironmentMacro, Macro, SignatureRegistry
 
 __all__ = ["MAX_DEPTH", "MAX_PASSES", "Condition", "ExpandedFile", "Expansion", "SourceMap", "expand"]
@@ -460,6 +463,13 @@ class ExpandedFile(TexFile):
         # Where the expanded environments and the decided conditionals start, in the text of the view.
         self._done = frozenset(done)
         self.writable = writable
+
+    def _read_project(self, setting: bool | str | PathLike[str], root: Path | None) -> ProjectSignatures:
+        """Those the source was read with, whatever `setting`: a view is of that reading.
+
+        Without their diagnostics, which lie in the source and not in the view.
+        """
+        return replace(self.source.project, diagnostics=())
 
     def source_position(self, position: Position) -> Position:
         """The position in the source; for a text written by a body, the start of the use."""

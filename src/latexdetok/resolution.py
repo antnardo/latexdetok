@@ -78,7 +78,7 @@ from latexdetok.catcodes import CatcodeTable, Category
 from latexdetok.characters import TEX_ROOT, TEX_ROOT_LINES
 from latexdetok.logger import logger
 from latexdetok.parser import TexParser
-from latexdetok.signatures import JournalEntry, SignatureRegistry
+from latexdetok.signatures import CommandSignature, EnvironmentSignature, JournalEntry, SignatureRegistry
 
 __all__ = [
     "FALLBACK_ENCODINGS",
@@ -101,9 +101,11 @@ KPATHSEA_ENVIRONMENT = ("TEXMFHOME", "TEXMFLOCAL", "TEXINPUTS", "TEXMFCNF")
 _found: dict[tuple[str, tuple[str | None, ...]], Path | None] = {}
 _distribution: dict[tuple[str | None, ...], tuple[Path, ...]] = {}
 
-# (file, date, size, starting table, preamble only, booleans) → (definitions produced, table left).
+Declared = tuple[CommandSignature | EnvironmentSignature, ...]
+# (file, date, size, starting table, preamble only, booleans, declared) → (definitions produced, table left).
 # The booleans are part of it: `\ifprof \newcommand…\fi` does not learn the same thing depending on `prof`.
-DefinitionsKey = tuple[Path, int, int, CatcodeTable, bool, frozenset[tuple[str, bool | None]]]
+# So is what the project declares (see `project`): `\let\x\y` copies the signature of a declared `\y`.
+DefinitionsKey = tuple[Path, int, int, CatcodeTable, bool, frozenset[tuple[str, bool | None]], Declared]
 _definitions: dict[DefinitionsKey, tuple[tuple[JournalEntry, ...], CatcodeTable]] = {}
 
 
@@ -346,11 +348,13 @@ class TexmfResolver:
     distribution are found but not read (see the module header). A file already
     read is replayed from the cache, which keeps the log of whoever includes it
     complete; a file being read that includes itself again is ignored, and
-    nothing around it is cached then.
+    nothing around it is cached then. `declared` is what the project declares,
+    already in the registry: the cache tells apart the readings made with it.
     """
 
-    def __init__(self, folder: Path, main: Path | None = None) -> None:
+    def __init__(self, folder: Path, main: Path | None = None, declared: Declared = ()) -> None:
         self._folder = folder
+        self._declared = declared
         self._loading: list[Path] = [main.resolve()] if main is not None else []
         self._incomplete = False  # a circular inclusion was ignored during the reading under way
 
@@ -398,7 +402,15 @@ class TexmfResolver:
         if package:
             catcodes = catcodes.with_categories({"@": Category.LETTER})
         stat = resolved.stat()
-        key = (resolved, stat.st_mtime_ns, stat.st_size, catcodes, preamble_only, registry.booleans())
+        key = (
+            resolved,
+            stat.st_mtime_ns,
+            stat.st_size,
+            catcodes,
+            preamble_only,
+            registry.booleans(),
+            self._declared,
+        )
         cached = _definitions.get(key)
         if cached is None:
             cached = self._read(registry, resolved, catcodes, key, preamble_only)

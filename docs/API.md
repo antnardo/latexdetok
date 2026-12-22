@@ -561,7 +561,9 @@ catcodes in force, which can make any character a letter.
 | `star` | `bool` | the name ends with a star |
 | `base_name` | `str` | the name without the star |
 
-`missing_arguments()` returns the mandatory, bindable `ArgumentSpec` that were
+`typeset_arguments()` returns the arguments found that LaTeX prints where they
+are written: the mandatory ones not marked otherwise by the signature, and the
+label of an `\item`. `missing_arguments()` returns the mandatory, bindable `ArgumentSpec` that were
 not found.
 
 The arguments stay siblings in the tree: `arguments` designates them without
@@ -827,7 +829,8 @@ math-mode command read in text is a meaning diagnostic.
 
 ### `ArgumentSpec`
 
-A frozen dataclass: `kind`, `long=False`, `default=None`, `delimiters=""`.
+A frozen dataclass: `kind`, `long=False`, `default=None`, `delimiters=""`,
+`typeset=True`.
 
 | Type | Signature | Bound in the tree |
 | --- | --- | --- |
@@ -842,14 +845,17 @@ A frozen dataclass: `kind`, `long=False`, `default=None`, `delimiters=""`.
 | `b`, `g`, `G{default}`, `e{…}`, `E{…}{…}`, `u…` | recognised | no: they stop the binding |
 
 Prefixes: `+` (a long argument, which may hold a blank line), `!`, `>{…}`,
-`={…}` (no effect on the reading).
+`={…}` (no effect on the reading), and `-`, which is not ltcmd's: LaTeX does not
+print this argument where it is written (`typeset` is false) — a name, a file, a
+length, a colour, a setting. `\textcolor` is `o -m m`. The mark changes nothing
+to the reading nor to the diagnostics, only what `to_text` renders.
 
 | Property | Returns |
 | --- | --- |
 | `mandatory` | `m`, `v`, `r`, `R` |
 | `bound` | the type is bound in the tree |
 | `opener`, `closer` | the delimiters: `[` and `]` for `o`/`O` |
-| `str()` | the ltcmd spelling (`+m`, `O{1}`, `r()`) |
+| `str()` | the ltcmd spelling (`+m`, `O{1}`, `r()`), without the `-` |
 
 ### `parse_spec`
 
@@ -940,7 +946,11 @@ own copy of the kernel.
 
 The format of a table: one line per name, `\name mode signature` or
 `{environment} mode signature`, `-` for an empty signature, `verbatim` for an
-environment read without analysis; `#` starts a comment.
+environment read without analysis; `#` starts a comment. A `-` before the type
+of an argument says that it is not typeset (`\textcolor any o -m m`); without it,
+an argument is, so a table written before the mark existed reads as it did. On an
+environment the mark is read, and has no effect: `to_text` renders none of the
+arguments of an environment.
 
 ```pycon
 >>> from latexdetok import SignatureRegistry
@@ -949,7 +959,7 @@ environment read without analysis; `#` starts a comment.
 ('s o m', True)
 >>> registry.load(["\\vect math m\n"])
 >>> registry.command("vect")
-CommandSignature(name='vect', arguments=(ArgumentSpec(kind='m', long=False, default=None, delimiters=''),), starred=False, mode=<Mode.MATH: 'math'>)
+CommandSignature(name='vect', arguments=(ArgumentSpec(kind='m', long=False, default=None, delimiters='', typeset=True),), starred=False, mode=<Mode.MATH: 'math'>)
 
 ```
 
@@ -972,6 +982,7 @@ tuple[str, str]`: `(name, extension)`.
 | `\edef`, `\xdef` | the signature, without the body (expanded at definition time) |
 | `\let\x\y`, `\NewCommandCopy\x\y` and their relatives | `\x` takes the signature and the body of `\y`; `\y` known without a body (kernel, primitive, package), `\x` expands to `\y` as it was then, never expanded again |
 | `\newif\ifprof` | the boolean `prof`, false |
+| a parameter the body never typesets (`#1` in `\includegraphics[width=#1]{…}`, or used nowhere) | the argument marked so in the signature (`ArgumentSpec.typeset`) |
 | `\input`, `\include`, `\usepackage`, `\RequirePackage`, `\documentclass`, `\LoadClass`, `\InputIfFileExists` | nothing: the file is returned, with its extension |
 
 | Constant | Contents |
@@ -1252,9 +1263,12 @@ A dataclass: `kind`, `label`, `start`, `end` (lines), `children`, `stats`
 Typeset: the text, the mandatory arguments of the commands that typeset, the
 body of the environments, the verbatim, the substitutions (`\og`, `\LaTeX`,
 `\ldots`) and the accents (`\'e` becomes “é”, `\"\i` “ï”). Not typeset:
-comments, arguments that name something (`NAME_ARGUMENTS`), the bodies of
-definitions (`DEFINING_COMMANDS`), settings (`SETTINGS`), drawings
-(`SILENT_ENVIRONMENTS`) and optional arguments. The blanks of the source are
+comments, drawings (`SILENT_ENVIRONMENTS`), optional arguments, and the mandatory
+ones the signature marks as not typeset — names, files, colours, lengths,
+settings, bodies of definitions: `\textcolor{red}{word}` is “word” (see
+[`signatures`](#signatures-signatures-bodies-booleans)). A macro of the document
+gets the marks from its body, and the arguments of a command the tables do not
+know are text until proven otherwise. The blanks of the source are
 reduced to one space, and those TeX skips are skipped: after a control word
 (`c\oe ur` is “cœur”, `\LaTeX is` “LaTeXis”, as the PDF prints it) and after a
 comment, line ending included. The breaks stay (blank line, `\\`, `\item`,

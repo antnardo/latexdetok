@@ -4,10 +4,10 @@
 
 # Commands: first argument verbatim
 \url                        any   v
-\href                       any   v m
+\href                       any   -v m
 \lstinline                  any   v
 \pyb                        any   v
-\pyc                        any   v
+\pyc                        any   -v
 \pyv                        any   v
 
 # Environments

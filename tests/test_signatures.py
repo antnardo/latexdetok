@@ -63,6 +63,15 @@ class TestParseSpec:
         with pytest.raises(ValueError, match="signature"):
             parse_spec(spec)
 
+    @pytest.mark.parametrize("spec", ["o -m m", "o -+m m", "o +-m m", "o !-m m"])
+    def test_an_argument_not_typeset(self, spec):
+        (_, arguments) = parse_spec(spec)
+        assert [argument.typeset for argument in arguments] == [True, False, True]
+
+    def test_the_mark_stays_out_of_the_rewriting(self):
+        # `spec` is what one could give to `\\NewDocumentCommand`, which knows no such mark.
+        assert CommandSignature.from_spec("x", "s o -m -+m").spec == "s o m +m"
+
     @pytest.mark.parametrize("spec", ["s o m", "m O{0} o +m", "t= m", "r() d()", "e{^_}"])
     def test_rewriting(self, spec):
         assert CommandSignature.from_spec("x", spec).spec == spec

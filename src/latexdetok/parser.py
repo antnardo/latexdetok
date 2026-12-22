@@ -568,7 +568,7 @@ class TexParser:
         if not (self._pile[-1].inactive or self._skipping()):
             self._change_catcodes(name, body, end, (lineno, col))
         if signature is not None and signature.verbatim and _starts_verbatim(body, end):
-            return self._begin_verbatim_command(lineno, body, col, end, name)
+            return self._begin_verbatim_command(lineno, body, col, end, name, signature.arguments[0].typeset)
         if name in ("begin", "end"):
             argument = _environment_argument(body, end)
             if argument is not None:
@@ -1016,8 +1016,11 @@ class TexParser:
 
     # Verbatim
 
-    def _begin_verbatim_command(self, lineno: int, body: str, col: int, end: int, name: str) -> int:
+    def _begin_verbatim_command(
+        self, lineno: int, body: str, col: int, end: int, name: str, typeset: bool
+    ) -> int:
         verbatim = TexVerbatim(name, car=body[end], position=(lineno, col), rootfile=self._rootfile)
+        verbatim.typeset = typeset
         self._add(verbatim)
         if self._debug:
             logger.debug("VERBATIM %s opened %s", verbatim.opening, _at((lineno, col)))

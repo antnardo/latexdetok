@@ -25,6 +25,13 @@ conditionals (`\\IfBooleanTF`, `\\IfValueTF`) can then decide. Not the body of a
 `\\edef` or an `\\xdef`, expanded at definition time in a state the document may
 have changed since.
 
+A parameter the body never typesets is not typeset at the use either:
+`\\newcommand{\\fig}[2]{\\includegraphics[width=#1]{#2}}` prints neither, and its
+signature says so (`ArgumentSpec.typeset`), read from those of the commands the
+body calls. A parameter the body drops prints nothing. One that goes into a
+definition (`\\def\\@titre{#1}`) is kept for later, not lost: it stays typeset,
+as everything does until proven otherwise.
+
 `learn` also returns the files a command makes TeX read — `\\input`,
 `\\include`, `\\usepackage`, `\\RequirePackage`, `\\documentclass` — with the
 extension TeX would give them; finding and reading them is `resolution`'s job.
@@ -44,7 +51,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from latexdetok.catcodes import CatcodeTable
-from latexdetok.classes import TexCommand, TexContainer, TexGroup
+from latexdetok.classes import TexCommand, TexContainer, TexGroup, TexVerbatim
 from latexdetok.signatures import (
     ArgumentSpec,
     Boolean,
@@ -95,6 +102,8 @@ DEFINING_COMMANDS = (
 )
 # `#1#2…` in order: undelimited parameters.
 UNDELIMITED_PARAMETERS = re.compile(r"(?:#[1-9])+")
+# A parameter in a body; `##1` belongs to a definition nested there.
+PARAMETER = re.compile(r"(?<!#)#([1-9])")
 # Types a substitution renders unconditionally: `o` and `s` need `\\IfValueTF`, `\\IfBooleanTF`.
 EXPANDABLE_KINDS = frozenset("mOot")
 # Command → (extension, index of the argument that names the file).
@@ -134,7 +143,7 @@ def learn(command: TexCommand, registry: SignatureRegistry, catcodes: CatcodeTab
         if target and count is None and body is not None and LOOKAHEAD.search(str(body)):
             definitions = _delegation(target, body, catcodes)
         elif target and spec is not None:
-            signature = CommandSignature.from_spec(target, spec)
+            signature = _typesetting(CommandSignature.from_spec(target, spec), body)
             parameters = _parameters(signature.arguments, default)
             bodies = [] if body is None else [Macro(target, parameters, _body_text(body), catcodes)]
             definitions = [signature, *bodies]
@@ -221,7 +230,7 @@ def _learn_def(
         # Delimited parameters (`#1.`, `[#1]`): another way of reading, which we cannot state.
         registry.forget_command(target_name)
         return
-    registry.define(CommandSignature(target_name, (ArgumentSpec("m"),) * count))
+    registry.define(_typesetting(CommandSignature(target_name, (ArgumentSpec("m"),) * count), body))
     if name not in EXPANDED_DEF:
         registry.define(Macro(target_name, (ArgumentSpec("m"),) * count, _body_text(body), catcodes))
 
@@ -259,8 +268,10 @@ def _learn_document(
         starred = parse_spec(spec)[0]
     except ValueError:
         return  # unreadable signature: better to learn nothing than to learn wrong
-    registry.define(signature)
     body = arguments[2]
+    if isinstance(signature, CommandSignature):
+        signature = _typesetting(signature, body)
+    registry.define(signature)
     if body is None or not all(argument.kind in EXPANDABLE_KINDS for argument in signature.arguments):
         return
     parameters = tuple(replace(argument, long=False) for argument in signature.arguments)
@@ -271,6 +282,39 @@ def _learn_document(
     elif arguments[3] is not None:
         begin, end = _body_text(body), _body_text(arguments[3])
         registry.define(EnvironmentMacro(target, parameters, begin, end, catcodes, end_arguments=True))
+
+
+def _typesetting(signature: CommandSignature, body: TexContainer | None) -> CommandSignature:
+    """The signature, with the arguments its body does not typeset marked so."""
+    if body is None or not signature.arguments:
+        return signature
+    typeset: set[int] = set()
+    _collect_typeset(body, typeset)
+    # The leading star is `#1` in the body, not an argument.
+    first = 2 if signature.starred else 1
+    return replace(
+        signature,
+        arguments=tuple(
+            argument if number in typeset else replace(argument, typeset=False)
+            for number, argument in enumerate(signature.arguments, start=first)
+        ),
+    )
+
+
+def _collect_typeset(node: TexContainer, typeset: set[int]) -> None:
+    """Add to `typeset` the numbers of the parameters found where something may be typeset."""
+    if not node.list_container:
+        if not (node.is_comment() or (isinstance(node, TexVerbatim) and not node.typeset)):
+            typeset.update(int(number) for number in PARAMETER.findall(node.content))
+        return
+    skipped: set[int] = set()
+    for child in node.content:
+        if id(child) in skipped:
+            continue
+        if isinstance(child, TexCommand) and child.arguments and child.base_name not in DEFINING_COMMANDS:
+            skipped.update(id(argument) for argument in child.arguments if argument is not None)
+            skipped.difference_update(id(argument) for argument in child.typeset_arguments())
+        _collect_typeset(child, typeset)
 
 
 def _parameters(

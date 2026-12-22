@@ -1,5 +1,6 @@
 # Signatures of the common packages, written by hand. Format of kernel.txt:
-# name, mode (text, math, any), ltcmd signature; `{name}` for an environment.
+# name, mode (text, math, any), ltcmd signature; `{name}` for an environment;
+# `-m` for an argument that is not typeset.
 #
 # Why by hand. The files of the distribution are found but never read: this was
 # tried and measured (see the header of `resolution`) — it invents thousands of
@@ -36,13 +37,13 @@
 \sideset                    math  m m m
 \boxed                      math  m
 \operatorname               math  s m
-\DeclareMathOperator        any   s m m
+\DeclareMathOperator        any   s -m -m
 \text                       any   m
 \intertext                  any   m
 \tag                        math  s m
 \notag                      math  -
-\eqref                      any   m
-\numberwithin               any   m m
+\eqref                      any   -m
+\numberwithin               any   -m -m
 \xleftarrow                 math  o m
 \xrightarrow                math  o m
 \overleftrightarrow         math  m
@@ -64,8 +65,8 @@
 \mathscr                    math  m
 \bm                         math  m
 \smash                      any   o m
-\theoremstyle               any   m
-\newtheorem                 any   s m o m o
+\theoremstyle               any   -m
+\newtheorem                 any   s -m o -m o
 {align}                     text  -
 {align*}                    text  -
 {alignat}                   text  m
@@ -105,7 +106,7 @@
 \mathllap                   math  m
 \mathrlap                   math  m
 \shortintertext             any   m
-\DeclarePairedDelimiter     any   m m m
+\DeclarePairedDelimiter     any   -m -m -m
 \adjustlimits               math  -
 {dcases}                    math  -
 {dcases*}                   math  -
@@ -119,43 +120,43 @@
 {Vsmallmatrix}              math  -
 
 # graphicx
-\includegraphics            any   s o o m
-\graphicspath               any   m
-\DeclareGraphicsExtensions  any   m
-\rotatebox                  any   o m m
-\scalebox                   any   m o m
-\resizebox                  any   s m m m
+\includegraphics            any   s o o -m
+\graphicspath               any   -m
+\DeclareGraphicsExtensions  any   -m
+\rotatebox                  any   o -m m
+\scalebox                   any   -m o m
+\resizebox                  any   s -m -m m
 \reflectbox                 any   m
 
 # xcolor
-\textcolor                  any   o m m
-\color                      any   o m
-\colorbox                   any   o m m
-\fcolorbox                  any   o m m m
-\definecolor                any   o m m m
-\colorlet                   any   o m o m
-\pagecolor                  any   o m
-\rowcolor                   any   o m o o
-\cellcolor                  any   o m o o
-\columncolor                any   o m o o
+\textcolor                  any   o -m m
+\color                      any   o -m
+\colorbox                   any   o -m m
+\fcolorbox                  any   o -m -m m
+\definecolor                any   o -m -m -m
+\colorlet                   any   o -m o -m
+\pagecolor                  any   o -m
+\rowcolor                   any   o -m o o
+\cellcolor                  any   o -m o o
+\columncolor                any   o -m o o
 
 # hyperref, cleveref, varioref
 \hyperref                   any   o m
-\autoref                    any   s m
-\nameref                    any   m
-\hypertarget                any   m m
-\hyperlink                  any   m m
-\texorpdfstring             any   m m
-\hypersetup                 any   m
+\autoref                    any   s -m
+\nameref                    any   -m
+\hypertarget                any   -m m
+\hyperlink                  any   -m m
+\texorpdfstring             any   m -m
+\hypersetup                 any   -m
 \phantomsection             any   -
-\cref                       any   m
-\Cref                       any   m
-\cpageref                   any   m
-\crefrange                  any   m m
-\labelcref                  any   m
-\vref                       any   s m
-\Vref                       any   s m
-\vpageref                   any   s o o m
+\cref                       any   -m
+\Cref                       any   -m
+\cpageref                   any   -m
+\crefrange                  any   -m -m
+\labelcref                  any   -m
+\vref                       any   s -m
+\Vref                       any   s -m
+\vpageref                   any   s o o -m
 
 # booktabs, array, tabularx, longtable, multirow, makecell
 \toprule                    text  o
@@ -164,9 +165,9 @@
 \cmidrule                   text  o d()
 \addlinespace               text  o
 \morecmidrules              text  -
-\specialrule                text  m m m
-\newcolumntype              any   m o m
-\multirow                   text  o m o m o m
+\specialrule                text  -m -m -m
+\newcolumntype              any   -m o -m
+\multirow                   text  o -m o -m o m
 \makecell                   text  o m
 \thead                      text  o m
 \endhead                    text  -
@@ -186,10 +187,10 @@
 {itemize*}                  text  o
 {enumerate*}                text  o
 {description*}              text  o
-\setlist                    any   s o m
-\newlist                    any   m m m
-\setlistdepth               any   m
-\restartlist                any   m
+\setlist                    any   s o -m
+\newlist                    any   -m -m -m
+\setlistdepth               any   -m
+\restartlist                any   -m
 
 # gensymb: four symbols and a sign, in text and in math alike.
 \degree                     any   -
@@ -199,26 +200,26 @@
 \perthousand                any   -
 
 # siunitx (v2 and v3): arguments of numbers and units, never typeset as they stand
-\SI                         any   o m m
-\si                         any   o m
-\num                        any   o m
-\ang                        any   o m
-\numlist                    any   o m
-\numrange                   any   o m m
-\SIlist                     any   o m m
-\SIrange                    any   o m m m
-\qty                        any   o m m
-\unit                       any   o m
-\qtylist                    any   o m m
-\qtyrange                   any   o m m m
-\tablenum                   any   o m
-\sisetup                    any   m
+\SI                         any   o -m -m
+\si                         any   o -m
+\num                        any   o -m
+\ang                        any   o -m
+\numlist                    any   o -m
+\numrange                   any   o -m -m
+\SIlist                     any   o -m -m
+\SIrange                    any   o -m -m -m
+\qty                        any   o -m -m
+\unit                       any   o -m
+\qtylist                    any   o -m -m
+\qtyrange                   any   o -m -m -m
+\tablenum                   any   o -m
+\sisetup                    any   -m
 
 # mhchem, chemfig
-\ce                         any   m
-\cee                        any   m
-\cf                         any   m
-\chemfig                    any   o m
+\ce                         any   -m
+\cee                        any   -m
+\cf                         any   -m
+\chemfig                    any   o -m
 
 # cancel, esvect, derivative
 \cancel                     math  m
@@ -252,18 +253,18 @@
 \pause                      any   o
 \frametitle                 text  d<> o m
 \framesubtitle              text  d<> m
-\setbeamertemplate          any   m o m
-\setbeamercolor             any   m m
-\setbeamerfont              any   m m
-\usetheme                   any   o m
-\usecolortheme              any   o m
+\setbeamertemplate          any   -m o -m
+\setbeamercolor             any   -m -m
+\setbeamerfont              any   -m -m
+\usetheme                   any   o -m
+\usecolortheme              any   o -m
 \titlepage                  text  o
-\movie                      any   o m m
+\movie                      any   o m -m
 
 # caption, subcaption, sidecap, wrapfig, multicol, float
-\captionof                  text  s m o m
+\captionof                  text  s -m o m
 \subcaption                 text  o m
-\captionsetup               any   o m
+\captionsetup               any   o -m
 {subfigure}                 text  o m
 {subtable}                  text  o m
 {SCfigure}                  text  o o
@@ -272,16 +273,16 @@
 {wraptable}                 text  o m o m
 {multicols}                 text  m o
 {multicols*}                text  m o
-\floatstyle                 any   m
-\newfloat                   any   m m m o
-\restylefloat               any   m
+\floatstyle                 any   -m
+\newfloat                   any   -m -m -m o
+\restylefloat               any   -m
 
 # tcolorbox, mdframed, framed
 {tcolorbox}                 text  o
 {mdframed}                  text  o
-\tcbset                     any   m
-\newtcolorbox               any   o m o o m
-\newtcbox                   any   o m o o m
+\tcbset                     any   -m
+\newtcolorbox               any   o -m o o -m
+\newtcbox                   any   o -m o o -m
 \tcblower                   text  -
 
 # ulem, soul, csquotes, todonotes, marginnote
@@ -293,106 +294,119 @@
 \dotuline                   text  m
 \hl                         text  m
 \enquote                    any   s m
-\foreignquote               any   m m
+\foreignquote               any   -m m
 \todo                       any   o m
 \missingfigure              any   o m
 \listoftodos                any   o
 \marginnote                 any   o m o
 
 # etoolbox, xstring, environ, xspace
-\ifstrempty                 any   m m m
-\ifblank                    any   m m m
-\ifdefempty                 any   m m m
-\ifboolexpr                 any   m m m
-\iftoggle                   any   m m m
-\newtoggle                  any   m
-\toggletrue                 any   m
-\togglefalse                any   m
-\AtBeginEnvironment         any   m +m
-\AtEndEnvironment           any   m +m
-\apptocmd                   any   m +m +m +m
-\pretocmd                   any   m +m +m +m
-\patchcmd                   any   o m +m +m +m +m
-\robustify                  any   m
-\IfStrEq                    any   s m m +m +m
-\IfSubStr                   any   s m m +m +m
-\IfEq                       any   s m m +m +m
-\StrSubstitute              any   s m m m o
-\NewEnviron                 any   m o o +m
-\RenewEnviron               any   m o o +m
+\ifstrempty                 any   -m m m
+\ifblank                    any   -m m m
+\ifdefempty                 any   -m m m
+\ifboolexpr                 any   -m m m
+\iftoggle                   any   -m m m
+\newtoggle                  any   -m
+\toggletrue                 any   -m
+\togglefalse                any   -m
+\AtBeginEnvironment         any   -m -+m
+\AtEndEnvironment           any   -m -+m
+\apptocmd                   any   -m -+m -+m -+m
+\pretocmd                   any   -m -+m -+m -+m
+\patchcmd                   any   o -m -+m -+m -+m -+m
+\robustify                  any   -m
+\IfStrEq                    any   s -m -m +m +m
+\IfSubStr                   any   s -m -m +m +m
+\IfEq                       any   s -m -m +m +m
+\StrSubstitute              any   s m -m -m o
+\NewEnviron                 any   -m o o -+m
+\RenewEnviron               any   -m o o -+m
 \xspace                     any   -
+
+# babel, tikz, pgfplots, fontspec, pdfpages: names, keys and files
+\foreignlanguage            any   o -m m
+\selectlanguage             any   -m
+\tikzset                    any   -+m
+\usetikzlibrary             any   -m
+\pgfplotsset                any   -+m
+\usepgfplotslibrary         any   -m
+\setmainfont                any   o -m o
+\setsansfont                any   o -m o
+\setmonofont                any   o -m o
+\newfontfamily              any   -m o -m o
+\includepdf                 any   o -m
 
 # babel-french, pifont, numprint, calc, fp
 \og                         text  -
 \fg                         text  -
 \ier                        text  -
 \ieme                       text  -
-\ding                       text  m
+\ding                       text  -m
 \numprint                   any   o m
 \np                         any   o m
-\widthof                    any   m
-\heightof                   any   m
-\depthof                    any   m
-\totalheightof              any   m
-\maxof                      any   m m
-\minof                      any   m m
-\FPeval                     any   m m
+\widthof                    any   -m
+\heightof                   any   -m
+\depthof                    any   -m
+\totalheightof              any   -m
+\maxof                      any   -m -m
+\minof                      any   -m -m
+\FPeval                     any   -m -m
 
 # geometry, fancyhdr, setspace, listings, biblatex and natbib
-\geometry                   any   m
-\newgeometry                any   m
+\geometry                   any   -m
+\newgeometry                any   -m
 \restoregeometry            any   -
 \fancyhead                  any   o m
 \fancyfoot                  any   o m
 \fancyhf                    any   o m
-\fancypagestyle             any   m m
+\fancypagestyle             any   -m m
 \lhead                      any   m
 \chead                      any   m
 \rhead                      any   m
 \lfoot                      any   m
 \cfoot                      any   m
 \rfoot                      any   m
-\setstretch                 any   m
+\setstretch                 any   -m
 \onehalfspacing             any   -
 \doublespacing              any   -
 {spacing}                   text  m
 {onehalfspace}              text  -
 {doublespace}               text  -
-\lstset                     any   m
-\lstinputlisting            any   o m
-\lstdefinestyle             any   m m
-\inputminted                any   o m m
-\citep                      any   s o o m
-\citet                      any   s o o m
-\citealt                    any   s o o m
-\citealp                    any   s o o m
-\citenum                    any   m
-\citeauthor                 any   s o o m
-\citeyear                   any   s o o m
-\Citet                      any   s o o m
-\Citep                      any   s o o m
-\Citeauthor                 any   s o o m
-\parencite                  any   s o o m
-\Parencite                  any   s o o m
-\textcite                   any   s o o m
-\Textcite                   any   s o o m
-\autocite                   any   s o o m
-\Autocite                   any   s o o m
-\smartcite                  any   s o o m
-\footcite                   any   s o o m
-\footcitetext               any   s o o m
-\fullcite                   any   s o o m
-\citetitle                  any   s o o m
-\addbibresource             any   o m
+\lstset                     any   -m
+\lstinputlisting            any   o -m
+\lstdefinestyle             any   -m -m
+\inputminted                any   o -m -m
+\citep                      any   s o o -m
+\citet                      any   s o o -m
+\citealt                    any   s o o -m
+\citealp                    any   s o o -m
+\citenum                    any   -m
+\citeauthor                 any   s o o -m
+\citeyear                   any   s o o -m
+\Citet                      any   s o o -m
+\Citep                      any   s o o -m
+\Citeauthor                 any   s o o -m
+\parencite                  any   s o o -m
+\Parencite                  any   s o o -m
+\textcite                   any   s o o -m
+\Textcite                   any   s o o -m
+\autocite                   any   s o o -m
+\Autocite                   any   s o o -m
+\smartcite                  any   s o o -m
+\footcite                   any   s o o -m
+\footcitetext               any   s o o -m
+\fullcite                   any   s o o -m
+\citetitle                  any   s o o -m
+\addbibresource             any   o -m
 \printbibliography          any   o
 
 # tabularray, nicematrix
 {tblr}                      text  o m
 {longtblr}                  text  o m
 {talltblr}                  text  o m
-\SetCell                    text  o m
-\SetRow                     text  o m
-\SetColumn                  text  o m
+\SetCell                    text  o -m
+\SetRow                     text  o -m
+\SetColumn                  text  o -m
 {NiceTabular}               text  o m o
 {NiceArray}                 math  o m o
 {NiceMatrix}                math  o

@@ -695,10 +695,12 @@ class TexVerbatim(TexContainer):
     `content` is the source between the delimiters, its line endings written
     `\\n` like everything the tree writes; `raw_text()` has them as the file does.
     `closed` is false for a verbatim that nothing closed (end of file, end of the
-    line of a `\\verb`): its rewriting invents no end for it.
+    line of a `\\verb`): its rewriting invents no end for it. `typeset` is false
+    for an argument LaTeX does not print where it is written: the address of a
+    `\\href{…}{text}` (see `signatures`).
     """
 
-    __slots__ = ("car", "closed", "env", "name")
+    __slots__ = ("car", "closed", "env", "name", "typeset")
 
     def __init__(
         self,
@@ -720,6 +722,7 @@ class TexVerbatim(TexContainer):
         self.car = car  # delimiter of the \verb|...| forms
         self.env = env
         self.closed = True
+        self.typeset = True
 
     @property
     def opening(self) -> str:
@@ -833,6 +836,20 @@ class TexCommand(TexContent):
     def base_name(self) -> str:
         content = self.content
         return content[:-1] if len(content) > 1 and content[-1] == "*" else content
+
+    def typeset_arguments(self) -> list[TexContainer]:
+        """The arguments found that LaTeX prints where they are written.
+
+        The mandatory ones, unless the signature says otherwise (`-m`); an
+        optional one carries settings, except the label of an `\\item`.
+        """
+        if self.signature is None or self.arguments is None:
+            return []
+        return [
+            node
+            for spec, node in zip(self.signature.arguments, self.arguments, strict=False)
+            if node is not None and spec.typeset and (spec.mandatory or self.base_name == "item")
+        ]
 
     def missing_arguments(self) -> list[ArgumentSpec]:
         """Mandatory arguments of the signature that were not found."""

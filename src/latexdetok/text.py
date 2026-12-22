@@ -22,11 +22,13 @@ sets it at the foot of the page, and read at its call it would cut the sentence
 in two. It comes out as a paragraph of its own at the next break — the end of
 the paragraph, of the item, of the title — and keeps its positions.
 
-What is not: comments, arguments that name something (`\\label`,
-`\\includegraphics`), the bodies of definitions, key-value settings, drawings
-(`tikzpicture`), and the optional arguments, which almost always carry settings.
-An unknown command disappears, but not its braces: their content is text until
-proven otherwise, and that is the package's tolerant stance.
+What is not: comments, drawings (`tikzpicture`), the optional arguments, which
+almost always carry settings, and the mandatory ones that a signature marks as
+not typeset — a name (`\\label`), a file, a colour, a length, a setting, the body
+of a definition. That rule is held argument by argument in the tables (`-m`, see
+`signatures`): `\\textcolor{red}{word}` is “word”. An unknown command disappears,
+but not its braces: their content is text until proven otherwise, and that is
+the package's tolerant stance.
 
 What we cannot render is what TeX computes: a formula is not laid out — it is
 rendered as written, or skipped (`math`), `\\ensuremath{…}` included —, a
@@ -61,9 +63,6 @@ from latexdetok.classes import (
     TexVerbatim,
 )
 from latexdetok.conditions import MATH_ARGUMENT_COMMANDS, MATH_ENVIRONMENTS
-from latexdetok.definitions import DEFINING_COMMANDS
-from latexdetok.parser import UNTYPESET_ARGUMENTS
-from latexdetok.semantics import NAME_ARGUMENTS
 
 __all__ = ["Found", "Mark", "TexText", "to_text"]
 
@@ -102,65 +101,6 @@ BREAKS = {
     "midrule": 1,
     "bottomrule": 1,
 }
-# Settings: a mandatory argument that typesets nothing. `NAME_ARGUMENTS` already holds half of them.
-SETTINGS = frozenset(
-    {
-        "hypersetup",
-        "geometry",
-        "newgeometry",
-        "lstset",
-        "lstdefinestyle",
-        "sisetup",
-        "tcbset",
-        "tikzset",
-        "pgfset",
-        "tikzstyle",
-        "pgfplotsset",
-        "usetikzlibrary",
-        "usepgfplotslibrary",
-        "setbeamertemplate",
-        "setbeamercolor",
-        "setbeamerfont",
-        "setbeamersize",
-        "captionsetup",
-        "setlist",
-        "newlist",
-        "setlistdepth",
-        "newcolumntype",
-        "newfloat",
-        "floatstyle",
-        "restylefloat",
-        "newtheorem",
-        "theoremstyle",
-        "DeclareMathOperator",
-        "DeclarePairedDelimiter",
-        "newtcolorbox",
-        "newtcbox",
-        "NewEnviron",
-        "RenewEnviron",
-        "AtBeginEnvironment",
-        "AtEndEnvironment",
-        "AtBeginDocument",
-        "AtEndDocument",
-        "apptocmd",
-        "pretocmd",
-        "patchcmd",
-        "robustify",
-        "numberwithin",
-        "setmainfont",
-        "setsansfont",
-        "setmonofont",
-        "newfontfamily",
-        "hyphenation",
-        "index",
-        "glossary",
-        "vspace",
-        "hspace",
-        "rule",
-        "includepdf",
-        "movie",
-    }
-)
 # Environments whose content is a drawing or code, not text.
 SILENT_ENVIRONMENTS = frozenset(
     {
@@ -296,12 +236,12 @@ REFERENCES = {
         "[1]",
     ),
 }
-# Everything none of whose arguments is typeset where it is written.
-SILENT_COMMANDS = NAME_ARGUMENTS | UNTYPESET_ARGUMENTS | DEFINING_COMMANDS | SETTINGS | frozenset(REFERENCES)
 # A note is set apart from the sentence that calls it (see the module header).
 NOTES = frozenset({"footnote", "footnotetext", "marginpar", "marginnote", "todo"})
 # Horizontal space that parts two words, whatever the blanks of the source around it.
-SPACES = frozenset({"hfill", "hfil", "hss", "hspace", "enskip", "dotfill", "hrulefill"})
+SPACES = frozenset(
+    {"hfill", "hfil", "hss", "hspace", "enskip", "dotfill", "hrulefill", "phantom", "hphantom"}
+)
 # Accents over `\\i` and `\\j`, which TeX writes without their dot: the composed letter is the dotted one.
 DOTLESS = {"ı": "i", "ȷ": "j"}
 # Accents: the combining mark that follows the letter. `\\'e` writes “e” then U+0301, composed into “é”.
@@ -605,7 +545,8 @@ class _Reader:
             if node.taken:
                 self._inner(node)
         elif isinstance(node, TexVerbatim):
-            self._writer.write(node.content, node)
+            if node.typeset:
+                self._writer.write(node.content, node)
         elif isinstance(node, TexGroup):
             self._group(node)
         elif isinstance(node, TexContent) and node.command:
@@ -657,28 +598,23 @@ class _Reader:
             self._writer.blank(" ")
         # The command is read: its arguments are not parted from it, not even by a blank of the source.
         self._writer.leave(command.end_position)
-        self._arguments(command, bound, silent=name in SILENT_COMMANDS, labelled=name == "item")
+        self._arguments(command, bound)
         if name in SECTIONS:
             self._break("\n")
 
-    def _arguments(self, command: TexContent, bound: set[int], silent: bool, labelled: bool) -> None:
-        """The bound arguments: the mandatory ones are typeset, the others carry settings.
+    def _arguments(self, command: TexContent, bound: set[int]) -> None:
+        """The bound arguments: those its signature says are typeset are read, the others passed over.
 
-        `labelled` is for `\\item`, whose optional argument is the label one reads.
         An unknown command has nothing bound (`arguments` is `None`): its braces
         stay siblings, and their content is read as text — the package's tolerant
         stance. The argument of a note waits for the next break; that of
         `\\ensuremath` is a formula.
         """
-        if not isinstance(command, TexCommand) or command.arguments is None or command.signature is None:
+        if not isinstance(command, TexCommand) or command.arguments is None:
             return
         name = command.base_name
-        for spec, argument in zip(command.signature.arguments, command.arguments, strict=False):
-            if argument is None:
-                continue
-            bound.add(id(argument))
-            if silent or not (spec.mandatory or labelled):
-                continue
+        bound.update(id(argument) for argument in command.arguments if argument is not None)
+        for argument in command.typeset_arguments():
             if name in NOTES:
                 self._notes.append(argument)
             elif name in MATH_ARGUMENT_COMMANDS:

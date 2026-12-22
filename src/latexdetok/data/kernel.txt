@@ -1,37 +1,39 @@
 # Signatures of the LaTeX2e kernel and of the standard classes, written by hand.
 # They win over kernel-harvested.txt. Format: name, mode (text, math, any), signature.
 # Signatures follow the kernel's usage: \@ifstar gives `s`, \@ifnextchar[ gives `o`.
+# A `-` before a type: LaTeX does not print that argument where it is written — a name,
+# a file, a length, a colour, a setting, code kept for later (see `signatures`).
 # `\begin`, `\end`, `\[`, `\]`, `\(` and `\)` are read apart by the tokeniser.
 
 # Structure of the document
-\documentclass              any   o m o
-\usepackage                 any   o m o
-\RequirePackage             any   o m o
-\RequirePackageWithOptions  any   m o
-\LoadClass                  any   o m o
-\LoadClassWithOptions       any   m o
-\NeedsTeXFormat             any   m o
-\ProvidesPackage            any   m o
-\ProvidesClass              any   m o
-\ProvidesFile               any   m o
+\documentclass              any   o -m o
+\usepackage                 any   o -m o
+\RequirePackage             any   o -m o
+\RequirePackageWithOptions  any   -m o
+\LoadClass                  any   o -m o
+\LoadClassWithOptions       any   -m o
+\NeedsTeXFormat             any   -m o
+\ProvidesPackage            any   -m o
+\ProvidesClass              any   -m o
+\ProvidesFile               any   -m o
 # The expl3 declarations: four mandatory arguments, and `\ExplSyntaxOn` after them.
-\ProvidesExplPackage        any   m m m m
-\ProvidesExplClass          any   m m m m
-\ProvidesExplFile           any   m m m m
-\PassOptionsToPackage       any   m m
-\PassOptionsToClass         any   m m
-\DeclareOption              any   s m
-\ExecuteOptions             any   m
+\ProvidesExplPackage        any   -m -m -m -m
+\ProvidesExplClass          any   -m -m -m -m
+\ProvidesExplFile           any   -m -m -m -m
+\PassOptionsToPackage       any   -m -m
+\PassOptionsToClass         any   -m -m
+\DeclareOption              any   s -m
+\ExecuteOptions             any   -m
 \ProcessOptions             any   s
-\AtBeginDocument            any   +m
-\AtEndDocument              any   +m
-\AtEndOfPackage             any   +m
-\AtEndOfClass               any   +m
-\input                      any   m
-\include                    any   m
-\includeonly                any   m
-\InputIfFileExists          any   m +m +m
-\IfFileExists               any   m +m +m
+\AtBeginDocument            any   -+m
+\AtEndDocument              any   -+m
+\AtEndOfPackage             any   -+m
+\AtEndOfClass               any   -+m
+\input                      any   -m
+\include                    any   -m
+\includeonly                any   -m
+\InputIfFileExists          any   -m +m +m
+\IfFileExists               any   -m +m +m
 \listfiles                  any   -
 \makeatletter               any   -
 \makeatother                any   -
@@ -56,105 +58,105 @@
 \subsubsection              text  s o m
 \paragraph                  text  s o m
 \subparagraph               text  s o m
-\addcontentsline            any   m m m
-\addtocontents              any   m m
+\addcontentsline            any   -m -m -m
+\addtocontents              any   -m -m
 \numberline                 any   m
 
 # Definitions
-\newcommand                 any   s m O{0} o +m
-\renewcommand               any   s m O{0} o +m
-\providecommand             any   s m O{0} o +m
-\DeclareRobustCommand       any   s m O{0} o +m
-\newenvironment             any   s m O{0} o +m +m
-\renewenvironment           any   s m O{0} o +m +m
-\NewDocumentCommand         any   m m +m
-\RenewDocumentCommand       any   m m +m
-\ProvideDocumentCommand     any   m m +m
-\DeclareDocumentCommand     any   m m +m
-\NewExpandableDocumentCommand any m m +m
-\NewDocumentEnvironment     any   m m +m +m
-\RenewDocumentEnvironment   any   m m +m +m
-\ProvideDocumentEnvironment any   m m +m +m
-\DeclareDocumentEnvironment any   m m +m +m
-\NewCommandCopy             any   m m
-\RenewCommandCopy           any   m m
-\DeclareCommandCopy         any   m m
-\NewEnvironmentCopy         any   m m
-\newtheorem                 any   s m o m o
-\newcounter                 any   m o
-\newlength                  any   m
-\newsavebox                 any   m
-\newif                      any   m
-\def                        any   m l +m
-\gdef                       any   m l +m
-\edef                       any   m l +m
-\xdef                       any   m l +m
-\let                        any   m t= m
-\futurelet                  any   m m m
-\IfBooleanTF                any   m +m +m
-\IfBooleanT                 any   m +m
-\IfBooleanF                 any   m +m
-\IfNoValueTF                any   m +m +m
-\IfNoValueT                 any   m +m
-\IfNoValueF                 any   m +m
-\IfValueTF                  any   m +m +m
-\IfValueT                   any   m +m
-\IfValueF                   any   m +m
-\UseName                    any   m
+\newcommand                 any   s -m O{0} o -+m
+\renewcommand               any   s -m O{0} o -+m
+\providecommand             any   s -m O{0} o -+m
+\DeclareRobustCommand       any   s -m O{0} o -+m
+\newenvironment             any   s -m O{0} o -+m -+m
+\renewenvironment           any   s -m O{0} o -+m -+m
+\NewDocumentCommand         any   -m -m -+m
+\RenewDocumentCommand       any   -m -m -+m
+\ProvideDocumentCommand     any   -m -m -+m
+\DeclareDocumentCommand     any   -m -m -+m
+\NewExpandableDocumentCommand any -m -m -+m
+\NewDocumentEnvironment     any   -m -m -+m -+m
+\RenewDocumentEnvironment   any   -m -m -+m -+m
+\ProvideDocumentEnvironment any   -m -m -+m -+m
+\DeclareDocumentEnvironment any   -m -m -+m -+m
+\NewCommandCopy             any   -m -m
+\RenewCommandCopy           any   -m -m
+\DeclareCommandCopy         any   -m -m
+\NewEnvironmentCopy         any   -m -m
+\newtheorem                 any   s -m o -m o
+\newcounter                 any   -m o
+\newlength                  any   -m
+\newsavebox                 any   -m
+\newif                      any   -m
+\def                        any   -m l -+m
+\gdef                       any   -m l -+m
+\edef                       any   -m l -+m
+\xdef                       any   -m l -+m
+\let                        any   -m t= -m
+\futurelet                  any   -m -m -m
+\IfBooleanTF                any   -m +m +m
+\IfBooleanT                 any   -m +m
+\IfBooleanF                 any   -m +m
+\IfNoValueTF                any   -m +m +m
+\IfNoValueT                 any   -m +m
+\IfNoValueF                 any   -m +m
+\IfValueTF                  any   -m +m +m
+\IfValueT                   any   -m +m
+\IfValueF                   any   -m +m
+\UseName                    any   -m
 \protect                    any   -
-\typeout                    any   m
-\typein                     any   o m
-\PackageError               any   m m m
-\PackageWarning             any   m m
-\PackageWarningNoLine       any   m m
-\PackageInfo                any   m m
-\ClassError                 any   m m m
-\ClassWarning               any   m m
-\ClassWarningNoLine         any   m m
-\ClassInfo                  any   m m
+\typeout                    any   -m
+\typein                     any   o -m
+\PackageError               any   -m -m -m
+\PackageWarning             any   -m -m
+\PackageWarningNoLine       any   -m -m
+\PackageInfo                any   -m -m
+\ClassError                 any   -m -m -m
+\ClassWarning               any   -m -m
+\ClassWarningNoLine         any   -m -m
+\ClassInfo                  any   -m -m
 # Kernel internals used in definitions (read when `@` is a letter)
-\@ifnextchar                any   m m m
-\kernel@ifnextchar          any   m m m
+\@ifnextchar                any   -m m m
+\kernel@ifnextchar          any   -m m m
 \@ifstar                    any   m m
 \@testopt                   any   m m
 \@dblarg                    any   m
-\@ifundefined               any   m m m
-\@ifpackageloaded           any   m m m
-\@ifclassloaded             any   m m m
+\@ifundefined               any   -m m m
+\@ifpackageloaded           any   -m m m
+\@ifclassloaded             any   -m m m
 
 # Counters and lengths
-\setcounter                 any   m m
-\addtocounter               any   m m
-\stepcounter                any   m
-\refstepcounter             any   m
-\value                      any   m
-\arabic                     any   m
-\roman                      any   m
-\Roman                      any   m
-\alph                       any   m
-\Alph                       any   m
-\fnsymbol                   any   m
-\setlength                  any   m m
-\addtolength                any   m m
-\settowidth                 any   m m
-\settoheight                any   m m
-\settodepth                 any   m m
-\stretch                    any   m
+\setcounter                 any   -m -m
+\addtocounter               any   -m -m
+\stepcounter                any   -m
+\refstepcounter             any   -m
+\value                      any   -m
+\arabic                     any   -m
+\roman                      any   -m
+\Roman                      any   -m
+\alph                       any   -m
+\Alph                       any   -m
+\fnsymbol                   any   -m
+\setlength                  any   -m -m
+\addtolength                any   -m -m
+\settowidth                 any   -m -m
+\settoheight                any   -m -m
+\settodepth                 any   -m -m
+\stretch                    any   -m
 
 # Boxes
 \mbox                       any   m
 \makebox                    any   o o m
 \fbox                       any   m
 \framebox                   any   o o m
-\sbox                       any   m m
-\savebox                    any   m o o m
-\usebox                     any   m
-\parbox                     any   o o o m +m
-\raisebox                   any   m o o m
-\rule                       any   o m m
-\phantom                    any   m
-\hphantom                   any   m
-\vphantom                   any   m
+\sbox                       any   -m m
+\savebox                    any   -m o o m
+\usebox                     any   -m
+\parbox                     any   o o o -m +m
+\raisebox                   any   -m o o m
+\rule                       any   o -m -m
+\phantom                    any   -m
+\hphantom                   any   -m
+\vphantom                   any   -m
 \smash                      any   m
 
 # Spacing and breaks
@@ -167,11 +169,11 @@
 \newpage                    text  -
 \clearpage                  text  -
 \cleardoublepage            text  -
-\enlargethispage            text  s m
+\enlargethispage            text  s -m
 \samepage                   text  -
-\hspace                     any   s m
-\vspace                     any   s m
-\addvspace                  any   m
+\hspace                     any   s -m
+\vspace                     any   s -m
+\addvspace                  any   -m
 \smallskip                  text  -
 \medskip                    text  -
 \bigskip                    text  -
@@ -191,7 +193,7 @@
 \raggedleft                 text  -
 \sloppy                     text  -
 \fussy                      text  -
-\hyphenation                any   m
+\hyphenation                any   -m
 \%                          any   -
 \&                          any   -
 \#                          any   -
@@ -240,14 +242,14 @@
 \LARGE                      text  -
 \huge                       text  -
 \Huge                       text  -
-\fontsize                   any   m m
+\fontsize                   any   -m -m
 \selectfont                 any   -
-\usefont                    any   m m m m
-\fontfamily                 any   m
-\fontseries                 any   m
-\fontshape                  any   m
-\fontencoding               any   m
-\linespread                 any   m
+\usefont                    any   -m -m -m -m
+\fontfamily                 any   -m
+\fontseries                 any   -m
+\fontshape                  any   -m
+\fontencoding               any   -m
+\linespread                 any   -m
 
 # Logos: the harvest files \LaTeXe under math, where it means no more than in text
 \LaTeXe                     any   -
@@ -316,30 +318,30 @@
 \dots                       any   -
 
 # References, notes, floats
-\label                      any   m
-\ref                        any   m
-\pageref                    any   m
-\cite                       text  o m
-\nocite                     text  m
-\bibitem                    text  o m
-\bibliography               text  m
-\bibliographystyle          text  m
+\label                      any   -m
+\ref                        any   -m
+\pageref                    any   -m
+\cite                       text  o -m
+\nocite                     text  -m
+\bibitem                    text  o -m
+\bibliography               text  -m
+\bibliographystyle          text  -m
 \footnote                   text  o m
 \footnotemark               text  o
 \footnotetext               text  o m
 \marginpar                  text  o m
-\index                      any   m
-\glossary                   any   m
+\index                      any   -m
+\glossary                   any   -m
 \makeindex                  text  -
 \makeglossary               text  -
 \caption                    text  o m
 \suppressfloats             text  o
 \item                       text  o
-\pagestyle                  text  m
-\thispagestyle              text  m
-\pagenumbering              text  m
-\markboth                   text  m m
-\markright                  text  m
+\pagestyle                  text  -m
+\thispagestyle              text  -m
+\pagenumbering              text  -m
+\markboth                   text  -m -m
+\markright                  text  -m
 \twocolumn                  text  o
 \onecolumn                  text  -
 \today                      text  -
@@ -347,20 +349,189 @@
 
 # Tables and images
 \hline                      text  -
-\cline                      text  m
-\multicolumn                text  m m m
+\cline                      text  -m
+\multicolumn                text  -m -m m
 \tabularnewline             text  o
-\put                        text  r() m
-\multiput                   text  r() r() m m
-\line                       text  r() m
-\vector                     text  r() m
-\circle                     text  s m
-\oval                       text  o r() o
-\qbezier                    text  o r() r() r()
-\dashbox                    text  m r() o m
+\put                        text  -r() m
+\multiput                   text  -r() -r() -m m
+\line                       text  -r() -m
+\vector                     text  -r() -m
+\circle                     text  s -m
+\oval                       text  o -r() o
+\qbezier                    text  o -r() -r() -r()
+\dashbox                    text  -m -r() o m
 \thicklines                 text  -
 \thinlines                  text  -
-\linethickness              text  m
+\linethickness              text  -m
+
+# Harvested commands (kernel-harvested.txt, primitives.txt) whose arguments are not typeset, or not all:
+# the signature they have there, with its marks.
+\ActivateGenericHook               any   -m
+\addpenalty                        any   -m
+\AddToHook                         any   -m o -+m
+\AddToHookNext                     any   -m -+m
+\AddToHookNextWithArguments        any   -m -+m
+\AddToHookWithArguments            any   -m o -+m
+\AfterEndEnvironment               any   o -m
+\BCPdata                           any   -m
+\BeforeBeginEnvironment            any   o -m
+\CheckEncodingSubset               any   -m -m -m -m -m
+\ClassNote                         any   -m -m
+\ClassNoteNoLine                   any   -m -m
+\ClearHookNext                     any   -m
+\ClearHookRule                     any   -m -m -m
+\contentsline                      any   -m m m -m
+\counterwithin                     any   s O{\arabic} -m -m
+\counterwithout                    any   s O{\arabic} -m -m
+\DeclareCurrentRelease             any   -m -m
+\DeclareDefaultHookRule            any   -m -m -m
+\DeclareEmphSequence               any   -m
+\DeclareEncodingSubset             any   -m -m
+\DeclareErrorFont                  any   -m -m -m -m -m
+\DeclareFixedFont                  any   -m -m -m -m -m -m
+\DeclareFontEncodingDefaults       any   -m -m
+\DeclareFontFamily                 any   -m -m -m
+\DeclareFontFamilySubstitution     any   -m -m -m
+\DeclareFontSeriesChangeRule       any   -m -m -m -m
+\DeclareFontSeriesDefault          any   o -m -m
+\DeclareFontShapeChangeRule        any   -m -m -m -m
+\DeclareFontSubstitution           any   -m -m -m -m
+\DeclareHookRule                   any   -m -m -m -m
+\DeclareKeys                       any   O{ \@currname } -+m
+\DeclareLowercaseMapping           any   o -m -m
+\DeclareMathAccent                 any   -m -m -m -m
+\DeclareMathAlphabet               any   -m -m -m -m -m
+\DeclareMathDelimiter              any   -m
+\DeclareMathRadical                any   -m -m -m -m -m
+\DeclareMathSymbol                 any   -m -m -m -m
+\DeclareMathVersion                any   -m
+\DeclareOldFontCommand             any   -m -m -m
+\DeclarePreloadSizes               any   -m -m -m -m -m
+\DeclareRelease                    any   -m -m -m
+\DeclareSizeFunction               any   -m -m
+\DeclareSymbolFont                 any   -m -m -m -m -m
+\DeclareSymbolFontAlphabet         any   -m -m
+\DeclareTextAccent                 any   -m -m -m
+\DeclareTextAccentDefault          any   -m -m
+\DeclareTextCommandDefault         any   -m
+\DeclareTextComposite              any   -m -m -m -m
+\DeclareTextCompositeCommand       any   -m -m -m -m
+\DeclareTextFontCommand            any   -m -m
+\DeclareTextSymbol                 any   -m -m -m
+\DeclareTextSymbolDefault          any   -m -m
+\DeclareTitlecaseMapping           any   o -m -m
+\DeclareUnknownKeyHandler          any   O{ \@currname } -+m
+\DeclareUppercaseMapping           any   o -m -m
+\detokenize                        any   -m
+\directlua                         any   -m
+\DisableGenericHook                any   -m
+\discretionary                     any   -m -m m
+\errmessage                        any   -m
+\extracolsep                       any   -m
+\extrafloats                       any   -m
+\FirstMark                         any   O{page} -m
+\fontseriesforce                   any   -m
+\fontshapeforce                    any   -m
+\footref                           any   -m
+\GenericError                      any   -m -m -m -m
+\GenericInfo                       any   -m -m
+\GenericWarning                    any   -m -m
+\IfClassAtLeastF                   any   -m -m
+\IfClassAtLeastT                   any   -m -m
+\IfClassLoadedF                    any   -m
+\IfClassLoadedT                    any   -m
+\IfClassLoadedWithOptionsF         any   -m -m
+\IfClassLoadedWithOptionsT         any   -m -m
+\IfExplAtLeastF                    any   -m
+\IfExplAtLeastT                    any   -m -m
+\IfFileAtLeastF                    any   -m -m
+\IfFileAtLeastT                    any   -m -m
+\IfFileAtLeastTF                   any   -m
+\IfFileLoadedF                     any   -m
+\IfFileLoadedT                     any   -m
+\IfFileLoadedTF                    any   -m
+\IfFontSeriesContextT              any   -m
+\IfFontSeriesContextTF             any   -m
+\IfFormatAtLeastF                  any   -m
+\IfFormatAtLeastT                  any   -m
+\IfMarksEqualF                     any   O{page} -m -m -m
+\IfMarksEqualT                     any   O{page} -m -m -m
+\IfMarksEqualTF                    any   O{page} -m -m -m
+\IfPackageAtLeastF                 any   -m -m
+\IfPackageAtLeastT                 any   -m -m
+\IfPackageLoadedF                  any   -m
+\IfPackageLoadedT                  any   -m
+\IfPackageLoadedWithOptionsF       any   -m -m
+\IfPackageLoadedWithOptionsT       any   -m -m
+\IfPDFManagementActiveT            any   -m
+\IfTargetDateBefore                any   -m
+\IncludeInRelease                  any   -m
+\labelformat                       any   -m
+\LastMark                          any   O{page} -m
+\latelua                           any   -m
+\list                              any   -m -m
+\LoadFontDefinitionFile            any   -m -m
+\lrbox                             any   -m
+\luaescapestring                   any   -m
+\magstep                           any   -m
+\MakeLinkTarget                    any   s O{} -m
+\MakeRobust                        any   -m
+\mark                              any   -m
+\mathversion                       any   -m
+\message                           any   -m
+\newattribute                      any   -m
+\newcatcodetable                   any   -m
+\newfont                           any   -m -m
+\newhelp                           any   -m -m
+\NewHook                           any   -m
+\NewHookWithArguments              any   -m -m
+\newinsert                         any   -m
+\newluabytecode                    any   -m
+\newluachunkname                   any   -m
+\NewMirroredHookPair               any   -m -m
+\NewMirroredHookPairWithArguments  any   -m -m -m
+\NewModuleRelease                  any   -m -m -m
+\NewReversedHook                   any   -m
+\NewReversedHookWithArguments      any   -m -m
+\newwhatsit                        any   -m
+\NextLinkTarget                    any   -m
+\PackageNote                       any   -m -m
+\PackageNoteNoLine                 any   -m -m
+\pdfescapehex                      any   -m
+\pdfescapename                     any   -m
+\pdfescapestring                   any   -m
+\pdffilemoddate                    any   -m
+\pdffilesize                       any   -m
+\pdfstrcmp                         any   -m -m
+\pdfunescapehex                    any   -m
+\picture                           any   -m
+\ProvideTextCommandDefault         any   -m
+\PushDefaultHookLabel              any   -m
+\RecordProperties                  any   -m -m
+\RefProperty                       any   o -m -m
+\RemoveFromHook                    any   -m o
+\setattribute                      any   -m -m
+\SetDefaultHookLabel               any   -m
+\SetKeys                           any   O{ \@currname } -+m
+\SetMathAlphabet                   any   -m -m -m -m -m -m
+\SetSymbolFont                     any   -m -m -m -m -m -m
+\ShowCommand                       any   -m
+\ShowEnvironment                   any   -m
+\ShowFloat                         any   -m
+\showhyphens                       any   -m
+\ShowMarksAt                       any   -m O{4}
+\showtokens                        any   -m
+\special                           any   -m
+\symbol                            any   -m
+\TextSymbolUnavailable             any   -m
+\tmspace                           any   -m -m -m
+\TopMark                           any   O{page} -m
+\UndeclareTextCommand              any   -m -m
+\unexpanded                        any   -m
+\unsetattribute                    any   -m
+\usecounter                        any   -m
+\UseTextAccent                     any   -m -m m
+\UseTextSymbol                     any   -m -m
 
 # Environments
 {document}                  text  -

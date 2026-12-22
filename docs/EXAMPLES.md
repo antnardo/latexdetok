@@ -615,6 +615,18 @@ second
 
 ```
 
+A command prints some of its arguments and not others — a colour, a length, a
+file name are not text. The tables of signatures say which, with a `-`, and a
+macro of the document gets the same from its body:
+
+```pycon
+>>> note = TexFile(["\\newcommand{\\hot}[2]{\\textcolor{#1}{#2}}\n", "Un \\hot{red}{mot}, \\parbox{3cm}{deux}.\n"])
+>>> _ = note.analyse()
+>>> to_text(note).text
+'Un mot, deux.'
+
+```
+
 The comment, the short argument of the section and the body of the definition
 are not typeset; `\item` breaks the line. On an expanded view (`expand`),
 `\vect{u}` would give its body, and the branch a conditional discards would

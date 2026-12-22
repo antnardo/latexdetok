@@ -5,8 +5,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+### Added
+
+- A signature says which arguments are typeset: a `-` before the type, in the
+  tables and in `SignatureRegistry.load`, marks one that LaTeX does not print
+  where it is written — `\textcolor any o -m m`. It is read into
+  `ArgumentSpec.typeset`; `spec` and the messages leave it out, and an older
+  table reads as it did. A macro of the document gets the marks from its body:
+  after `\newcommand{\hot}[2]{\textcolor{#1}{#2}}`, the first argument of `\hot`
+  is a colour too. `TexCommand.typeset_arguments()` lists those that are printed,
+  and `TexVerbatim.typeset` says it of a `\href` address.
+- Signatures for `\foreignlanguage`, `\selectlanguage`, `\tikzset`,
+  `\usetikzlibrary`, `\pgfplotsset`, `\usepgfplotslibrary`, `\setmainfont`,
+  `\setsansfont`, `\setmonofont`, `\newfontfamily` and `\includepdf`.
+
+### Changed
+
+- The constants `SETTINGS` and `SILENT_COMMANDS` of `text` are gone: the tables
+  hold what they said.
+
 ### Fixed
 
+- `to_text` printed every mandatory argument of a known command:
+  `\textcolor{red!80!black}{word}` gave “red!80!blackword”, and so did
+  `\colorbox`, `\fcolorbox`, `\color`, `\multicolumn`, `\multirow`, `\parbox`,
+  `\raisebox`, `\resizebox`, `\scalebox`, `\rotatebox`, `\href`, `\fontsize`…
+  Colours, lengths, names, files and settings are now left out, over the whole
+  of the tables. Conversely, `\hypertarget{name}{text}` and `\hyperlink` lost
+  their text, and `\IfFileExists` its branches: they are printed.
 - `to_text(math="skip")` ran together the two words a formula parted: `un$x$deux`
   gave “undeux”. It leaves a space there.
 

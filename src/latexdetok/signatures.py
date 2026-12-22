@@ -32,6 +32,15 @@ The format of a line: name, mode, signature (`-` if empty; `verbatim` for an
 environment read without analysis). `\\name` for a command, `{name}` for an
 environment; a line starting with `#` is a comment.
 
+Not every argument is typeset. `\\textcolor{red}{word}` prints “word”, and which
+argument is a colour, a length, a name or a file is known argument by argument,
+not command by command. A `-` before the type says it: `\\textcolor` is
+`o -m m`. The mark is ours, not ltcmd's: it changes nothing to the reading, only
+what `text` renders, and `spec` leaves it out, so that a signature shown to the
+user stays one `\\NewDocumentCommand` accepts. Without it an argument is typeset,
+which is how a table written before the mark reads. The macros of the document
+get it from their body (see `definitions`).
+
 The registry also keeps the bodies of the user's macros (`Macro`) and the code
 of environments (`EnvironmentMacro`), which `expansion` expands: a signature
 says how to read a use, a body what it becomes. It also follows the value of
@@ -96,6 +105,7 @@ class ArgumentSpec:
     long: bool = False
     default: str | None = None  # O{…}, R()…{…}, D()…{…}
     delimiters: str = ""  # r() → "()", t= → "="
+    typeset: bool = True  # False for `-m`: a name, a length, a colour… (see the module header)
 
     @property
     def mandatory(self) -> bool:
@@ -163,6 +173,7 @@ def _token(spec: str, index: int) -> tuple[str, int]:
 def parse_spec(spec: str) -> tuple[bool, tuple[ArgumentSpec, ...]]:
     """`(starred, arguments)` of an ltcmd signature; raises `ValueError` if unreadable."""
     arguments: list[ArgumentSpec] = []
+    unprinted: set[int] = set()
     starred = False
     index = 0
     while index < len(spec):
@@ -170,10 +181,12 @@ def parse_spec(spec: str) -> tuple[bool, tuple[ArgumentSpec, ...]]:
         if char.isspace():
             index += 1
             continue
-        long = False
-        while char in "+!>=":
+        long, typeset = False, True
+        while char in "+-!>=":
             if char == "+":
                 long = True
+            elif char == "-":
+                typeset = False
             index += 1
             if char in ">=":
                 # Processor (`>{\SplitList{,}}`) or key (`={name}`): no effect on the reading.
@@ -181,6 +194,8 @@ def parse_spec(spec: str) -> tuple[bool, tuple[ArgumentSpec, ...]]:
             if index >= len(spec):
                 raise ValueError(f"signature {spec!r}: a type was expected after a prefix")
             char = spec[index]
+        if not typeset:
+            unprinted.add(len(arguments))
         kind = char
         index += 1
         if kind in "mvlbog":
@@ -214,6 +229,11 @@ def parse_spec(spec: str) -> tuple[bool, tuple[ArgumentSpec, ...]]:
             arguments.append(ArgumentSpec(kind, long, delimiters=tokens))
         else:
             raise ValueError(f"signature {spec!r}: unknown argument type {kind!r}")
+    if unprinted:
+        arguments = [
+            replace(argument, typeset=position not in unprinted)
+            for position, argument in enumerate(arguments)
+        ]
     return starred, tuple(arguments)
 
 

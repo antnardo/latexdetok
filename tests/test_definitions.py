@@ -477,3 +477,28 @@ class TestInput:
         tex = TexFile(["\\input{defs}\n"])
         tex.analyse(follow_inputs=True)
         assert signature(tex, "vect") == "+m"
+
+
+class TestWhatABodyTypesets:
+    """A parameter the body never typesets is marked so in the signature the definition gives."""
+
+    @pytest.mark.parametrize(
+        ("definition", "typeset"),
+        [
+            ("\\newcommand{\\x}[2]{\\rule{#1}{1pt}#2}", [False, True]),
+            ("\\newcommand{\\x}[1]{}", [False]),
+            ("\\newcommand{\\x}[1]{\\label{#1}#1}", [True]),
+            ("\\newcommand{\\x}[1]{\\section[#1]{Titre}}", [False]),
+            ("\\newcommand{\\x}[1]{% #1\nmot}", [False]),
+            ("\\def\\x#1#2{\\hspace{#1}\\emph{#2}}", [False, True]),
+            # The star is `#1` in the body.
+            ("\\NewDocumentCommand{\\x}{s m m}{\\color{#2}#3}", [False, True]),
+            # Typeset until proven otherwise: an unknown command, a text kept for later.
+            ("\\newcommand{\\x}[1]{\\inconnue{#1}}", [True]),
+            ("\\newcommand{\\x}[1]{\\def\\titre{#1}}", [True]),
+        ],
+    )
+    def test_the_arguments_typeset(self, definition, typeset):
+        tex = TexFile([line + "\n" for line in definition.split("\n")])
+        tex.analyse()
+        assert [argument.typeset for argument in tex.signatures.command("x").arguments] == typeset

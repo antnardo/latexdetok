@@ -70,6 +70,58 @@ class TestWhatIsNotTypeset:
         assert text("\\caption[court]{Le vrai titre}\n").text.strip() == "Le vrai titre"
 
 
+class TestArgumentsNotTypeset:
+    """Which argument is printed is known argument by argument, from the signature tables."""
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            ("\\textcolor{red!80!black}{mot}", "mot"),
+            ("\\colorbox{yellow}{mot}", "mot"),
+            ("\\fcolorbox{red}{white}{mot}", "mot"),
+            ("{\\color{red} mot}", "mot"),
+            ("\\multicolumn{2}{c}{mot}", "mot"),
+            ("\\multirow{2}{*}{mot}", "mot"),
+            ("\\parbox{3cm}{mot}", "mot"),
+            ("\\raisebox{2pt}{mot}", "mot"),
+            ("\\resizebox{3cm}{!}{mot}", "mot"),
+            ("\\scalebox{0.5}{mot}", "mot"),
+            ("\\rotatebox{90}{mot}", "mot"),
+            ("\\foreignlanguage{english}{word}", "word"),
+            ("\\href{https://example.org/a_b}{mot}", "mot"),
+            ("\\url{https://example.org}", "https://example.org"),
+            ("\\hypertarget{nom}{mot}", "mot"),
+            ("\\texorpdfstring{mot}{pdf}", "mot"),
+            ("\\tikzset{every node/.style={red}}mot", "mot"),
+            ("\\ifstrempty{x}{vide}{mot}", "videmot"),
+            ("mot\\phantom{invisible}suite", "mot suite"),
+        ],
+    )
+    def test_rendering(self, text, source, expected):
+        assert text(source + "\n").text.strip() == expected
+
+    def test_the_position_after_an_argument_passed_over(self, text):
+        (found,) = text("Un \\textcolor{red!80!black}{mot} ici.\n").find("mot")
+        assert (found.position, str(found.node)) == ((1, 28), "mot")
+
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            ("\\newcommand{\\fig}[2]{\\includegraphics[width=#1]{#2}}\\fig{3cm}{plan}mot", "mot"),
+            ("\\newcommand{\\hot}[2]{\\textcolor{#1}{#2}}\\hot{red}{mot}", "mot"),
+            # The marks go through a macro that calls another.
+            (
+                "\\newcommand{\\hot}[2]{\\textcolor{#1}{#2}}\\newcommand{\\x}[2]{\\hot{#2}{#1}}\\x{mot}{red}",
+                "mot",
+            ),
+            ("\\let\\teinte\\textcolor \\teinte{red}{mot}", "mot"),
+            ("\\NewDocumentCommand{\\hot}{s m m}{\\textcolor{#2}{#3}}\\hot*{red}{mot}", "mot"),
+        ],
+    )
+    def test_a_macro_of_the_document(self, text, source, expected):
+        assert text(source + "\n").text.strip() == expected
+
+
 class TestBlanksTeXSkips:
     @pytest.mark.parametrize(
         ("source", "expected"),

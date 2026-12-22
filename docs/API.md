@@ -1267,7 +1267,8 @@ calls it. A reference gives a stand-in of the kind TeX prints (`REFERENCES`):
 of natbib and biblatex “[1]”, `\citeyear` “1”; `\footcite`, a note, nothing.
 `\ensuremath{…}` is a formula: as written, or skipped with `math="skip"`.
 
-A formula skipped takes its place with it, and the blanks it parted become one:
+A formula skipped between two words leaves a space: `un$x$deux` gives “un deux”.
+It takes its place with it otherwise, and the blanks it parted become one:
 `The space $x$\ is.` gives “The space is.”, not two spaces. A blank of the
 source merges of itself, being asked for and not written; a control space and a
 `~` are written, and are merged here. What no formula parted is left alone —

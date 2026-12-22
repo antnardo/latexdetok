@@ -251,3 +251,31 @@ class TestASkippedFormulaMeetsItsBlanks:
             (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8),
             (1, 9), (1, 15), (1, 16), (1, 17),
         ]  # fmt: skip
+
+
+class TestASkippedFormulaPartsTheWords:
+    @pytest.mark.parametrize(
+        ("source", "expected"),
+        [
+            ("un$x$deux", "un deux"),
+            ("un\\ensuremath{x}deux", "un deux"),
+            ("un\\(x\\)$y$\\'et\\'e", "un été"),
+            ("\\textbf{un}$x$\\emph{deux}", "un deux"),
+            ("un $x$deux", "un deux"),
+            # No word on one side: nothing to part.
+            ("($x$)", "()"),
+            ("un$x$, deux", "un, deux"),
+            ("l'$x$ et", "l' et"),
+        ],
+    )
+    def test_one_space_between_two_words(self, text, source, expected):
+        assert text(source + "\n", math="skip").text.strip() == expected
+
+    def test_the_default_mode_is_untouched(self, text):
+        assert text("un$x$deux\n").text.strip() == "unxdeux"
+
+    def test_the_map_goes_on_after_the_blank(self, text):
+        composed = text("un$x$deux\n", math="skip")
+        assert [composed.position(offset) for offset in range(7)] == [
+            (1, 0), (1, 1), (1, 2), (1, 5), (1, 6), (1, 7), (1, 8),
+        ]  # fmt: skip

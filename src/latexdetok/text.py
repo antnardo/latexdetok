@@ -460,6 +460,11 @@ def _inside(node: TexContainer, delta: int) -> Position:
     return (line, column)
 
 
+def _ends_word(written: str) -> bool:
+    """Is the last character written part of a word? A mark that composed with nothing is (`z̀`)."""
+    return written[-1].isalnum() or unicodedata.combining(written[-1]) > 0
+
+
 class _Writer:
     """Puts the text together: blanks are asked for, not written, and the strongest wins."""
 
@@ -494,7 +499,12 @@ class _Writer:
             self._pending = blank
 
     def passed_over(self) -> None:
-        """A formula was skipped here, and the blanks it parted were one blank in the source.
+        """A formula was skipped here: what it parted stays parted by one blank, no more and no less.
+
+        No less: `un$x$deux` is two words, which would read as one. A blank is
+        asked for, but only between two words — `($x$)` stays “()”.
+
+        No more: the blanks it parted were one blank in the source.
 
         `The space $x$\\ is.` is a space, a formula, a control space: three
         pieces, two blanks, and TeX sets them on either side of the formula.
@@ -532,6 +542,8 @@ class _Writer:
                     return
                 if self._pending == " " and (written or chunk.startswith(" ")):
                     self._pending = ""
+            elif self.parts and not self._pending and _ends_word(self.parts[-1]) and chunk[0].isalnum():
+                self._pending = " "
         if not chunk.isspace():
             self._passed = False
         if self._pending:

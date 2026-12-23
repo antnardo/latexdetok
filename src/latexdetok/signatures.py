@@ -429,6 +429,13 @@ class SignatureRegistry:
 
     The save stack (see the module header) holds, per open group, the names
     defined there and what they stood for before; nothing else pays for it.
+
+    A copy shares the tables of its original until one of the two writes, and
+    only then copies them (`_own`): most of the time spent on a short formula
+    went to copying 2,500 names it never redefined. One copy at the first write,
+    rather than a layer looked up before the kernel's: a layer would need marks
+    for the names forgotten, and every lookup would pay for it. Whatever writes
+    in a table therefore calls `_own` first.
     """
 
     def __init__(self) -> None:
@@ -443,20 +450,36 @@ class SignatureRegistry:
         self._saves: list[dict[SavedKey, _Saved]] = []
         # Inside `globally()`: the definitions outlive every group.
         self._global = 0
+        # The tables may be another registry's too: to be copied before writing.
+        self._shared = False
 
     @classmethod
     def kernel(cls) -> "SignatureRegistry":
         return _kernel_registry().copy()
 
     def copy(self) -> "SignatureRegistry":
+        """An independent registry: what one defines, the other never sees."""
         registry = SignatureRegistry()
-        registry._commands = dict(self._commands)
-        registry._delegations = dict(self._delegations)
-        registry._macros = dict(self._macros)
-        registry._environments = dict(self._environments)
-        registry._environment_macros = dict(self._environment_macros)
-        registry._booleans = dict(self._booleans)
+        registry._commands = self._commands
+        registry._delegations = self._delegations
+        registry._macros = self._macros
+        registry._environments = self._environments
+        registry._environment_macros = self._environment_macros
+        registry._booleans = self._booleans
+        registry._shared = self._shared = True
         return registry
+
+    def _own(self) -> None:
+        """Before any write: tables of its own, if they are still shared."""
+        if not self._shared:
+            return
+        self._commands = dict(self._commands)
+        self._delegations = dict(self._delegations)
+        self._macros = dict(self._macros)
+        self._environments = dict(self._environments)
+        self._environment_macros = dict(self._environment_macros)
+        self._booleans = dict(self._booleans)
+        self._shared = False
 
     def command(self, name: str) -> CommandSignature | None:
         return self._resolve(name, MAX_DELEGATION_DEPTH)
@@ -513,6 +536,7 @@ class SignatureRegistry:
         A body (`Macro`, `EnvironmentMacro`) completes the signature defined just
         before it.
         """
+        self._own()
         self._save(_kind(signature), signature.name)
         if isinstance(signature, CommandSignature):
             self._delegations.pop(signature.name, None)
@@ -534,6 +558,7 @@ class SignatureRegistry:
         self._note("define", signature)
 
     def forget_command(self, name: str) -> None:
+        self._own()
         self._save("command", name)
         self._commands.pop(name, None)
         self._delegations.pop(name, None)
@@ -653,6 +678,7 @@ class SignatureRegistry:
 
     def _restore(self, saved: _Saved) -> None:
         """Put a name back as it stood; no journal notes it (see `record`)."""
+        self._own()
         name = saved.name
         if saved.kind == "command":
             for table in (self._commands, self._delegations, self._macros):

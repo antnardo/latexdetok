@@ -2,6 +2,7 @@
 
 import pytest
 
+from latexdetok.analyse import TexFile
 from latexdetok.catcodes import CatcodeTable
 from latexdetok.signatures import (
     DATA,
@@ -9,6 +10,7 @@ from latexdetok.signatures import (
     ArgumentSpec,
     Boolean,
     CommandSignature,
+    Delegation,
     EnvironmentMacro,
     EnvironmentSignature,
     Macro,
@@ -279,6 +281,136 @@ class TestBoolean:
         copy = registry.copy()
         registry.define(Boolean("prof", False))
         assert copy.boolean("prof") is True
+
+
+LATEX = CatcodeTable.latex()
+
+
+def tables(registry):
+    return (
+        registry._commands,
+        registry._delegations,
+        registry._macros,
+        registry._environments,
+        registry._environment_macros,
+        registry._booleans,
+    )
+
+
+def shares(first, second):
+    """Are the six tables of both the same objects?"""
+    return [one is other for one, other in zip(tables(first), tables(second), strict=True)] == [True] * 6
+
+
+def in_a_group(registry):
+    """A group that was open before the copy closes after it: only the end of the group writes."""
+    registry.close_group()
+
+
+def globally(registry):
+    with registry.globally():
+        registry.define(Macro("x", (), "B", LATEX))
+
+
+def replayed(registry):
+    other = SignatureRegistry()
+    with other.record() as journal:
+        other.define(CommandSignature.from_spec("x", "o m"))
+        other.forget_command("y")
+    registry.replay(journal)
+
+
+# Every way there is to write in a registry.
+WRITES = {
+    "signature": lambda r: r.define(CommandSignature.from_spec("x", "m m")),
+    "delegation": lambda r: r.define(Delegation("x", "y")),
+    "macro": lambda r: r.define(Macro("x", (), "B", LATEX)),
+    "environment": lambda r: r.define(EnvironmentSignature.from_spec("e", "m m")),
+    "environment code": lambda r: r.define(EnvironmentMacro("e", (), "B", "C", LATEX)),
+    "boolean": lambda r: r.define(Boolean("b", True)),
+    "forgetting": lambda r: r.forget_command("x"),
+    "let": lambda r: r.copy_command("x", "y", LATEX),
+    "table": lambda r: r.load(["\\x any m m"]),
+    "end of a group": in_a_group,
+    "global": globally,
+    "journal": replayed,
+}
+
+
+class TestSharedTables:
+    """A copy costs nothing until one of the two writes, and what one writes the other never sees."""
+
+    @pytest.fixture
+    def original(self):
+        registry = SignatureRegistry()
+        registry.load(["\\x any m", "\\y math o m", "{e} text m"])
+        registry.define(Macro("x", (), "A", LATEX))
+        registry.define(EnvironmentMacro("e", (), "A", "Z", LATEX))
+        registry.define(Boolean("b", False))
+        registry.open_group()
+        registry.define(CommandSignature.from_spec("x", "s"))
+        registry.define(EnvironmentSignature.from_spec("e", "o"))
+        registry.define(Boolean("b", None))
+        return registry
+
+    def test_a_copy_shares_the_tables(self, original):
+        assert shares(original, original.copy())
+
+    @pytest.mark.parametrize("write", WRITES.values(), ids=WRITES)
+    def test_writing_in_the_original_leaves_the_copies(self, original, write):
+        first, second = original.copy(), original.copy()
+        before = [dict(table) for table in tables(original)]
+        write(original)
+        assert [dict(table) for table in tables(original)] != before
+        assert ([*tables(first)], [*tables(second)]) == (before, before)
+
+    @pytest.mark.parametrize(
+        "write",
+        [pytest.param(write, id=name) for name, write in WRITES.items() if name != "end of a group"],
+    )
+    def test_writing_in_a_copy_leaves_the_others(self, original, write):
+        # A copy has no open group: closing one writes nothing in it.
+        first = original.copy()
+        copy_of_the_copy = first.copy()
+        before = [dict(table) for table in tables(original)]
+        write(first)
+        assert [dict(table) for table in tables(first)] != before
+        assert ([*tables(original)], [*tables(copy_of_the_copy)]) == (before, before)
+
+    def test_the_tables_are_copied_once(self, original):
+        copy = original.copy()
+        copy.define(Boolean("un", True))
+        owned = tables(copy)
+        copy.define(Boolean("deux", True))
+        assert all(one is other for one, other in zip(owned, tables(copy), strict=True))
+
+    def test_a_reading_that_defines_nothing_copies_nothing(self):
+        # Copying the 2,500 names of the kernel was most of the time spent on a short formula.
+        tex = TexFile(["{$\\frac{a_1}{b^2}+\\sqrt{x}$}\n"])
+        before = shares(tex.signatures, SignatureRegistry.kernel())
+        tex.analyse()
+        assert (before, shares(tex.signatures, SignatureRegistry.kernel())) == (True, True)
+
+    def test_what_a_document_defines_stays_in_it(self, tmp_path):
+        (tmp_path / "latexdetok.txt").write_text("\\declared any m\n", encoding="utf-8")
+        (tmp_path / "perso.sty").write_text("\\newcommand{\\loaded}{L}\n", encoding="utf-8")
+        source = tmp_path / "cours.tex"
+        source.write_text(
+            "\\usepackage{perso}\\newcommand{\\frac}{F}\\newif\\ifprof"
+            "{\\let\\section\\relax\\gdef\\inside{I}}\\newenvironment{itemize}{}{}\n",
+            encoding="utf-8",
+        )
+        before = [dict(table) for table in tables(SignatureRegistry.kernel())]
+        tex = TexFile(source)
+        tex.analyse(follow_inputs=True)
+        read = tex.signatures
+        assert (read.macro("loaded").body, read.macro("frac").body, read.macro("inside").body) == (
+            "L",
+            "F",
+            "I",
+        )
+        assert read.command("declared") is not None and read.is_boolean("prof")
+        assert [*tables(SignatureRegistry.kernel())] == before
 
 
 class TestGroups:

@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+### Changed
+
+- A reading that defines nothing no longer copies the tables of signatures:
+  `SignatureRegistry.copy()`, and so `kernel()`, shares them until one of the two
+  registries is written to. Every `TexFile` made two copies of some 2,500 names,
+  one when built and one when analysed. A one-line formula is analysed in about
+  two thirds of the time.
+
 ## [0.8.0] — 2026-12-22
 
 ### Added
